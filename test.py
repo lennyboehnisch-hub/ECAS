@@ -26,7 +26,7 @@ with sync_playwright() as p:
     g.locator('.row').first.click(); g.click('[data-a=loeschen]'); g.click('[data-a=loeschen]')
     g.click('[data-a=tab][data-v="2"]'); foto(3)
     g.click('[data-a=tab][data-v="3"]')
-    for _ in range(7): g.click('[data-a=jahr][data-v="-1"]')
+    assert g.locator('[data-a=jahr]').count()==1, '- und + noch da'
     foto(4)
     # Auswahllisten, Zähler-Details und alle Zähler durchklicken
     g.click('[data-a=tab][data-v="0"]'); g.locator('.row').first.dispatch_event('contextmenu'); g.click('text=Zähler editieren'); foto(5); g.click('[data-a=zspeichern]')
@@ -98,6 +98,9 @@ with sync_playwright() as p:
     assert '€' in g.locator('.fuss').inner_text() and '€' in g.locator('.row').first.inner_text(); foto(26)
     g.click('[data-v=einheit]'); g.locator('[data-menue]').first.click(); assert '€' not in g.locator('.fuss').inner_text()
     print('kWh/€ in der Werteliste: ok')
+    g.click('[data-a=tab][data-v="3"]'); zeile1=lambda: g.locator('tbody td').first.inner_text()
+    v=zeile1(); wische(200,300,205,560); assert zeile1()!=v, 'nach unten wischen wirkt nicht'
+    wische(200,560,205,300); assert zeile1()==v, 'nach oben wischen wirkt nicht'; print('Jahr hoch/runter: ok')
     g.click('[data-a=tab][data-v="3"]'); foto(23); assert g.locator('.schnitt').count()==1
     g.click('[data-v=m]'); g.locator('[data-menue]').last.click(); foto(24); print(g.locator('.schnitt').inner_text().replace(chr(10),' | '))
     g.wait_for_timeout(1500)
