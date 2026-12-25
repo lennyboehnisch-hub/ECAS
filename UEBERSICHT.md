@@ -18,10 +18,14 @@
 |---|---|
 | Daten laden (eingebaut oder importiert) | 1. Daten |
 | Verbrauch, Zählertausch, Skalierung, Kosten | 3. Rechnen (`reihe`, `stand`, `menge`) |
-| Zählerliste | `seiteZaehler` |
-| Werteliste | `seiteWerte` |
+| Design umschalten (neu/alt) | ⚙ Einstellungen (`formEinstellungen`), Speicherschlüssel `ecas-design` |
+| Neues Design (Standard) | CSS `body.neu`; 4b: `neuZaehler`, `neuWerte`, `neuTrend`, `neuStats` |
+| Löschen direkt in der Liste (mit Rückfrage) | `neuWerte`, Aktion `weg` |
+| Jahr in der Statistik per Wischen | 9. Ereignisse |
+| Zählerliste (altes Design) | `seiteZaehler` |
+| Werteliste (altes Design) | `seiteWerte` |
 | Trend (Kurve, Punkte, Wischen, Zoomen) | `seiteTrend`, `trend` |
-| Statistik Tabelle/Balken | `seiteStats` |
+| Statistik Tabelle/Balken (altes Design) | `seiteStats` |
 | Auswahllisten, Menü bei langem Drücken | 5. Menüs |
 | Wert hinzufügen, Zähler-Details | 6. Eingabeformulare |
 | Speichern | 7. Speichern |
@@ -34,3 +38,8 @@
 3. Am Handy die App schließen und neu öffnen (mit Internet). Die eingetragenen Werte bleiben erhalten.
 
 `ids` (`b<nr>`, `m<nr>`) und die Speicherschlüssel `ecas-basis`/`ecas-aend` nicht umbenennen.
+
+## Repository privat?
+Mit GitHub Free schaltet "private" GitHub Pages ab. Die installierte App läuft dank Service Worker
+(`baue_app.py`) aus dem Speicher weiter. Für ein Update: kurz auf Public stellen, Pages wieder
+einschalten, App einmal mit Internet öffnen.

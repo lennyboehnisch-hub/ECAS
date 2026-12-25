@@ -33,7 +33,8 @@ table{width:100%;border-collapse:collapse;font-size:14px}
 th,td{padding:4px 2px;text-align:right;white-space:nowrap;font-weight:400}th:first-child,td:first-child{text-align:left}
 thead th{border-bottom:2px solid #fff}td.w{color:#9e9e9e}tfoot td{border-top:2px solid #fff}
 .plus{color:#f22}.minus{color:#1a1}
-canvas{display:block;width:100%;touch-action:none}
+/* pan-y: senkrechtes Wischen scrollt auch auf der Grafik, waagerecht und zwei Finger gehören der App */
+canvas{display:block;width:100%;touch-action:pan-y}
 .form{padding:6px 8px;display:flex;flex-direction:column;gap:12px}
 .titel{background:#808080;text-align:center;font-weight:700;font-size:20px;padding:6px;margin:4px 4px 0}
 .form input[type=text],.form input[type=date],.form input[type=time],textarea{width:100%;background:none;color:#fff;border:0;border-bottom:1px solid #999;font:inherit;font-size:20px;padding:6px 4px;border-radius:0;outline:none;min-height:40px}
@@ -53,6 +54,38 @@ input[type=range]{width:100%;accent-color:var(--gelb)}
 #menue div{background:#303030;min-width:230px;max-width:90%;max-height:80%;overflow:auto;border-radius:3px}
 #menue div.wahl{background:var(--menue)}
 #menue button{display:block;width:100%;background:none;border:0;text-align:left;padding:14px 22px;font-size:19px}
+
+/* ===== Neues Design (body.neu); das alte Design (body.alt) nutzt nur die Regeln oben ===== */
+.neu h1{font-size:22px;padding:14px 16px 8px}
+.neu h2{font-size:13px;color:var(--gelb);text-transform:uppercase;letter-spacing:1px;padding:10px 16px 4px}
+.neu .kopf{display:flex;justify-content:space-between;align-items:center;padding-right:10px}
+.zahnrad{background:#17171c;border:0;border-radius:10px;min-width:44px;height:44px;font-size:22px}
+.karte{display:flex;align-items:center;margin:0 10px 6px;background:#17171c;border-radius:12px;border-left:5px solid var(--f)}
+.karte .haupt{flex:1;min-width:0;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;background:none;border:0;text-align:left;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.karte .haupt.sel-z{background:var(--blau)}
+.karte .n{display:block;font-size:15px;color:#cfd2e8}.karte b{font-size:23px;color:#1f1}.karte small{color:#aaa}
+.grau{font-size:12px;color:#8b8b96}
+.rund{flex:0 0 44px;height:44px;margin-right:10px;border:0;border-radius:22px;background:var(--blau);font-size:28px}
+.neu .bar{padding:6px 10px}
+.neu .sel{background:#17171c;border:0;border-radius:10px;padding:0 14px;font-size:18px}
+.neu .btn{border-radius:10px;min-height:46px}
+.neu .btn[aria-pressed=true]{outline:2px solid var(--gelb);outline-offset:-2px}
+.btn.zweit{background:#24242c}
+.neu .btn.rot-knopf{background:#3a1214;color:#ff7a6c}
+.zeileW{display:flex;align-items:center;gap:8px;margin:0 10px;padding:8px 4px 8px 8px;border-bottom:1px solid #26262e;border-left:4px solid transparent}
+.zeileW>div:first-child{flex:1;min-width:0}.zeileW b{font-size:20px;color:#1f1}
+.zeileW.c1{border-left-color:#c33}.zeileW.c3{border-left-color:#cc3}.zeileW.c4{border-left-color:#3b3}.zeileW.c5{border-left-color:#46f}
+.zeileW.c1,.zeileW.c3,.zeileW.c4,.zeileW.c5{background:none}
+.chip{background:#10240f;color:#1f1;border-radius:9px;padding:1px 9px;font-size:14px;white-space:nowrap}
+.sym{flex:0 0 40px;height:40px;border:0;border-radius:9px;background:#24243a;display:flex;align-items:center;justify-content:center}
+.kpi{display:flex;gap:8px;margin:0 10px 8px}.kpi div{flex:1;background:#17171c;border-radius:10px;padding:8px 10px}
+.kpi span{display:block;font-size:12px;color:#8b8b96}.kpi b{font-size:19px;color:#1f1}.kpi b.plus{color:#ff5a4a}.kpi b.minus{color:#38c850}
+.jahr{text-align:center;font-size:22px;font-weight:700;margin-bottom:8px}.jahr span{display:block;font-weight:400}
+.monat{display:grid;grid-template-columns:44px 1fr 74px 58px;gap:8px;align-items:center;margin:0 14px;padding:6px 0;border-bottom:1px solid #222}
+.monat i{display:block;height:8px;background:#ff4020;border-radius:4px}.monat u{display:block;height:5px;background:#666;border-radius:3px;margin-top:2px}
+.monat .w{color:#1f1;text-align:right}.monat .plus{color:#ff5a4a;text-align:right}.monat .minus{color:#38c850;text-align:right}
+.neu .titel{background:none;text-align:left;font-size:22px;padding:10px 8px 0}
+.neu .form input[data-w=v]{color:#1f1;font-size:30px;font-weight:700}
 </style></head><body>
 <div id="app"><main id="main"></main><nav id="nav"></nav></div>
 <div id="menue" hidden></div>
@@ -77,7 +110,8 @@ const meters = () => zusammen('meters').sort((a,b)=>(a.rang??-1)-(b.rang??-1) ||
 const readings = mid => zusammen('readings').filter(x=>x.m===mid).sort((a,b)=>a.d<b.d?-1:1);
 
 /* ===== 2. Zustand der Oberfläche ===== */
-let S = {tab:0, m:lies('ecas-m',null), per:1, einheit:'u', zoom:'J', ende:null, jahr:null, ansicht:'T', form:null};
+let S = {tab:0, m:lies('ecas-m',null), per:1, einheit:'u', zoom:'J', ende:null, jahr:null, ansicht:'T', form:null,
+         design:lies('ecas-design','neu')};        // 'neu' oder 'alt', wählbar in den Einstellungen
 const PER = {'/ Std.':1/24,'/ Tag':1,'/ Woche':7,'/ Monat':30.4375,'/ Jahr':365.25};
 const TAG = 864e5, MON = ['Jan.','Feb.','März','Apr.','Mai','Juni','Juli','Aug.','Sept.','Okt.','Nov.','Dez.'];
 const meter = () => meters().find(m=>m.id===S.m) || meters()[0];
@@ -134,10 +168,12 @@ function zeichne(){
   const main = document.getElementById('main'), nav = document.getElementById('nav'), m = meter();
   S.m = m ? m.id : null; try{localStorage.setItem('ecas-m',JSON.stringify(S.m))}catch(e){}
   nav.hidden = !!S.form; nav.style.display = S.form?'none':'';
-  nav.innerHTML = NAMEN.map((n,i)=>`<button data-a="tab" data-v="${i}" aria-selected="${S.tab===i}" aria-label="${n}"><svg viewBox="0 0 24 24" fill="currentColor">${ICONS[i]}</svg>${S.tab===i?n:''}</button>`).join('');
-  if(S.form) return S.form.art==='wert' ? formWert(main) : formZaehler(main);
+  nav.innerHTML = NAMEN.map((n,i)=>`<button data-a="tab" data-v="${i}" aria-selected="${S.tab===i}" aria-label="${n}"><svg viewBox="0 0 24 24" fill="currentColor">${ICONS[i]}</svg>${S.tab===i||S.design!=='alt'?n:''}</button>`).join('');
+  document.body.className = S.design==='alt' ? 'alt' : 'neu';
+  if(S.form) return ({wert:formWert, zaehler:formZaehler, einst:formEinstellungen})[S.form.art](main);
   if(!m) return leer(main);
-  [seiteZaehler, seiteWerte, seiteTrend, seiteStats][S.tab](main, m);
+  const seiten = S.design==='alt' ? [seiteZaehler, seiteWerte, seiteTrend, seiteStats] : [neuZaehler, neuWerte, neuTrend, neuStats];
+  seiten[S.tab](main, m);
 }
 const statusZeile = () => dbStatus==='ok' ? '' : `<p class="hinweis">${dbStatus==='lädt'?'Gespeicherte Werte werden geladen …':'Speichern ist in dieser Ansicht nicht möglich.'}</p>`;
 function leer(el){
@@ -155,7 +191,8 @@ function seiteZaehler(el){
     return `<button class="row" data-a="waehle" data-v="${esc(m.id)}" data-lang="1">
       <span><span class="klein">${esc(m.info||'')}&nbsp;</span><br><span class="gross name">${esc(m.name)}</span></span>
       <span class="r"><span class="klein">${x?datum(x.d):'&nbsp;'}</span><br><span class="gross">${x?zahl(x.v,3):'–'} <small>${esc(m.unit)}</small></span></span></button>`}).join('')
-   + '<p class="hinweis">Lange auf einen Zähler drücken: Export, Import, Wert hinzufügen, bearbeiten, löschen.</p>';
+   + '<p class="hinweis">Lange auf einen Zähler drücken: Export, Import, Wert hinzufügen, bearbeiten, löschen.</p>'
+   + '<div class="bar"><button class="btn" data-a="einst">⚙ Einstellungen</button></div>';
 }
 /* --- Reiter 2: komplette Wertetabelle, neuester Wert oben --- */
 function seiteWerte(el,m){
@@ -299,6 +336,91 @@ function seiteStats(el,m){
   }
 }
 
+/* ===== 4b. Neues Design: eigene Seiten, gleiche Daten und Rechnung ===== */
+const zahlG = (v,n=0) => v.toLocaleString('de-DE',{maximumFractionDigits:n});       // mit Tausenderpunkt
+const STIFT = '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M4 20l4-1L19 8l-3-3L5 16z"/></svg>';
+const EIMER = '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#ff5a4a" stroke-width="2"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>';
+/* Gruppe eines Zählers nach Einheit (bei € nach dem Namen) */
+function gruppe(m){
+  const u = m.unit.trim().toLowerCase();
+  if(/^(kwh|wh|mwh|m3|m³)$/.test(u)) return 'Haus';
+  if(u==='l'||u==='liter') return 'Tanken';
+  if(u==='km'||/auto|kfz/i.test(m.name)) return 'Fahrzeuge';
+  return 'Sonstiges';
+}
+/* Startseite: Karten je Zähler; Antippen = Werte, "+" = neuer Wert, lang drücken = Menü */
+function neuZaehler(el){
+  const teile = [['Haus','#ff7043'],['Tanken','#ffca28'],['Fahrzeuge','#42a5f5'],['Sonstiges','#9e9e9e']].map(([titel,farbe])=>{
+    const liste = meters().filter(m=>gruppe(m)===titel);
+    if(titel!=='Fahrzeuge') liste.reverse();                       // Wärmepumpe und Strom zuerst
+    else liste.sort((a,b)=>(a.unit!=='km')-(b.unit!=='km'));       // Kilometerstände vor Kosten
+    if(!liste.length) return '';
+    return `<h2>${titel}</h2>` + liste.map(m=>{
+      const x = readings(m.id).pop();
+      return `<div class="karte" style="--f:${farbe}"><button class="haupt" data-a="waehle" data-v="${esc(m.id)}" data-lang="1">
+        <span><span class="n">${esc(m.name)}</span><b>${x?zahlG(x.v,3):'–'}</b> <small>${esc(m.unit)}</small></span>
+        <span class="grau">${x?tagText(x.d):''}</span></button>
+        <button class="rund" data-a="neu" data-v="${esc(m.id)}" aria-label="Neuer Wert für ${esc(m.name)}">+</button></div>`}).join('');
+  });
+  el.innerHTML = statusZeile() + '<div class="kopf"><h1>Zähler</h1><button class="zahnrad" data-a="einst" aria-label="Einstellungen">⚙</button></div>'
+   + teile.join('') + '<p class="hinweis">Lange auf einen Zähler drücken: Export, Import, bearbeiten, löschen.</p>';
+}
+/* Werteliste nach Jahren, mit Stift (bearbeiten) und Papierkorb (löschen mit Rückfrage) */
+function neuWerte(el,m){
+  const r = reihe(m); let jahr = '';
+  const zeilen = r.slice().reverse().map(x=>{
+    const j = x.d.slice(0,4), kopf = j===jahr ? '' : `<h2>${jahr=j}</h2>`;
+    return kopf + `<div class="zeileW c${x.farbe??2}">
+      <div data-a="edit" data-v="${esc(x.id)}"><b>${zahlG(x.v,3)}</b> <span class="grau">${esc(m.unit)}</span>
+        <div class="grau">${tagText(x.d)}${x.c?' · '+esc(x.c):''}</div></div>
+      <span class="chip">${x.dt?`${x.diff<0?'':'+'}${zahlG(x.diff,2)} ${esc(m.unit)}`:'Erste Messung'}</span>
+      <button class="sym" data-a="edit" data-v="${esc(x.id)}" aria-label="Bearbeiten">${STIFT}</button>
+      <button class="sym" data-a="weg" data-v="${esc(x.id)}" aria-label="Löschen">${EIMER}</button></div>`;
+  }).join('');
+  el.innerHTML = statusZeile() + `<div class="bar">${selKnopf('m',voll(m))}</div>
+    <div class="bar"><button class="btn" data-a="neu">+ Neuer Wert</button></div>` + zeilen
+   + `<div class="fuss">Gesamt: ${zahlG(r.length?r[r.length-1].summe:0)} ${esc(m.unit)}</div>`;
+}
+/* Trend: Kennzahlen des letzten Jahres über derselben Kurve wie im alten Design */
+function neuTrend(el,m){
+  const r = reihe(m); let kpi = '';
+  if(r.length>1){
+    const letzt = r[r.length-1], j = new Date(letzt.t).getFullYear();
+    const ab = Math.max(r[0].t, new Date(j,0,1).getTime()), tage = (letzt.t-ab)/TAG, u = stand(r,letzt.t)-stand(r,ab);
+    if(tage>0){
+      kpi = `<div class="kpi"><div><span>Ø pro Tag ${j}</span><b>${zahlG(u/tage,1)} ${esc(m.unit)}</b></div>`
+       + (m.preis && m.unit!==(m.waehrung||'€') ? `<div><span>Kosten ${j} ca.</span><b>${zahlG(u*m.preis+(m.grund||0)*tage/365)} ${esc(m.waehrung||'€')}</b></div>` : '') + '</div>';
+    }
+  }
+  el.innerHTML = kopfWahl(m) + `<div class="bar">${[['Jahr','J'],['Monat','M'],['Woche','W']].map(([t,v])=>
+     `<button class="btn" data-a="zoom" data-v="${v}" aria-pressed="${S.zoom===v}">${t}</button>`).join('')}${selKnopf('per',perText(),'schmal')}</div>${kpi}<canvas id="c"></canvas>`;
+  const c = document.getElementById('c');
+  c.style.height = Math.max(300, el.clientHeight - c.offsetTop + el.offsetTop - 2)+'px';
+  trend(m);
+}
+/* Statistik: Balken und Zahlen in einer Ansicht; Jahr wechseln durch Wischen (Abschnitt 9) */
+function neuStats(el,m){
+  const r = reihe(m), letzt = r.length ? new Date(r[r.length-1].t) : new Date(), e = esc(einh(m));
+  if(S.jahr===null) S.jahr = letzt.getFullYear();
+  const alle = S.jahr==='alle', kopf = kopfWahl(m);                 // kopfWahl vor dem Rechnen: setzt die Einheit
+  const M = (j,mo,n=1) => menge(r,m,new Date(j,mo,1).getTime(),new Date(j,mo+n,1).getTime());
+  const j0 = r.length ? new Date(r[0].t).getFullYear() : letzt.getFullYear();
+  const zeilen = alle
+    ? Array.from({length:letzt.getFullYear()-j0+1},(_,i)=>({n:String(j0+i), v:M(j0+i,0,12), alt:i?M(j0+i-1,0,12):0}))
+    : MON.map((n,i)=>({n:n.replace('.',''), v:M(S.jahr,i), alt:M(S.jahr-1,i)}));
+  const max = Math.max(1e-9,...zeilen.flatMap(z=>[z.v,z.alt]));
+  const farbe = d => (d>0)!==!!m.produktion ? 'plus' : 'minus';
+  const proz = (v,alt,n=0) => alt&&v ? `${v>alt?'+':''}${zahlG((v/alt-1)*100,n)}%` : '';
+  const sv = zeilen.reduce((s,z)=>s+z.v,0), sa = zeilen.reduce((s,z)=>s+z.alt,0);
+  el.innerHTML = kopf + `<div class="jahr">${alle?'Alle Jahre':S.jahr}<span class="grau">${alle?'&nbsp;':'← wischen: anderes Jahr →'}</span></div>
+    <div class="kpi"><div><span>${m.produktion?'Produktion':'Verbrauch'}</span><b>${zahlG(sv)} ${e}</b></div>
+    ${alle?'':`<div><span>zum Vorjahr</span><b class="${farbe(sv-sa)}">${proz(sv,sa,1)||'–'}</b></div>`}</div>`
+   + zeilen.map(z=>`<div class="monat"><span>${z.n}</span><span><i style="width:${Math.max(0,z.v)/max*100}%"></i><u style="width:${Math.max(0,z.alt)/max*100}%"></u></span>
+       <span class="w">${zahlG(z.v)}</span><span class="${farbe(z.v-z.alt)}">${proz(z.v,z.alt)}</span></div>`).join('')
+   + `<p class="hinweis">${alle?'Rot: Jahr · Grau: Vorjahr':`Rot: ${S.jahr} · Grau: ${S.jahr-1}`}</p>
+      <div class="bar"><button class="btn zweit" data-a="jahr" data-v="0">${alle?'Ein Jahr anzeigen':'Alle Jahre anzeigen'}</button></div>`;
+}
+
 /* ===== 5. Menüs (Auswahllisten und langes Drücken) ===== */
 let menuAktionen = [];
 function menue(eintraege, klasse=''){
@@ -328,6 +450,7 @@ function zaehlerMenue(id){
     ['Zähler löschen', ()=>{waehle(); menue([['„'+meter().name+'“ wirklich löschen',()=>loescheZaehler(id)],['Abbrechen',()=>{}]])}],
     ['Zähler hinzufügen', ()=>aktion('zneu')],
     ['Alle Werte exportieren', ()=>exportCsv(meters())],
+    ['Einstellungen', ()=>aktion('einst')],
     ...(HANDY?[['Daten importieren', ()=>datei('json')],['Sicherung speichern', sicherung]]:[])
   ]);
 }
@@ -335,9 +458,17 @@ function zaehlerMenue(id){
 /* ===== 6. Eingabeformulare ===== */
 const lokal = d => new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,19);
 const FARBEN = [[1,'#5f0f10','rot'],[3,'#60600f','gelb'],[4,'#206010','grün'],[5,'#101060','blau'],[2,'#000','schwarz']];
+/* Einstellungen: Design wählen (bleibt auf dem Gerät gespeichert) */
+function formEinstellungen(el){
+  const k = (v,t) => `<button class="btn${S.design===v?'':' zweit'}" data-a="design" data-v="${v}" aria-pressed="${S.design===v}">${S.design===v?'✓ ':''}${t}</button>`;
+  el.innerHTML = `<div class="titel">Einstellungen</div><div class="form"><div>Design:</div>
+   <div class="zeile">${k('neu','Neues Design')}${k('alt','Altes Design')}</div>
+   <button class="btn" data-a="zurueck">Zurück</button></div>`;
+}
 function formWert(el){
   const F = S.form, m = meter(), vor = readings(m.id).filter(x=>x.id!==F.id && x.d<F.d).pop();
-  el.innerHTML = `<div class="titel">${esc(voll(m))}</div><div class="form">
+  const titel = S.design==='alt' ? esc(voll(m)) : `${F.id?'Wert bearbeiten':'Neuer Wert'} · ${esc(m.name)}`;
+  el.innerHTML = `<div class="titel">${titel}</div><div class="form">
    <div class="zeile"><input class="knopf" style="flex:1.6" type="date" data-w="tag" aria-label="Datum" value="${F.d.slice(0,10)}">
      <input class="knopf" type="time" data-w="uhr" aria-label="Uhrzeit" value="${F.d.slice(11,16)}">
      <div class="r" style="flex:0 0 auto">${vor?tagText(vor.d)+'<br>'+zahl(vor.v,3)+' '+esc(m.unit):''}</div></div>
@@ -347,7 +478,7 @@ function formWert(el){
    <label>Kommentar:<textarea data-w="c" rows="2">${esc(F.c)}</textarea></label>
    <div>Farbmarkierung:<div class="farben">${FARBEN.map(([i,c,n])=>`<button style="background:${c}" data-a="farbe" data-v="${i}" aria-label="${n}" aria-pressed="${F.farbe===i}"></button>`).join('')}</div></div>
    <div class="zeile"><button class="btn" data-a="zurueck">Zurück</button><button class="btn" data-a="speichern" style="flex:1.6">${F.id?'Änderungen sichern':'Wert hinzufügen'}</button></div>
-   ${F.id?`<button class="btn" data-a="loeschen">${F.sicher?'Wirklich löschen?':'Wert löschen'}</button>`:''}
+   ${F.id?`<button class="btn rot-knopf" data-a="loeschen">${F.sicher?'Wirklich löschen?':'Wert löschen'}</button>`:''}
    <p class="warn" id="fehler"></p></div>`;
   pruefe();
 }
@@ -392,11 +523,19 @@ let laeuft = false;
 async function aktion(a,v){
   if(laeuft) return;                                   // Doppeltipp abfangen
   const F=S.form, m=meter();
+  if(a==='tab' || a==='waehle') document.getElementById('main').scrollTop=0;   // neue Seite oben beginnen
   if(a==='tab'){S.tab=+v;S.form=null}
   else if(a==='waehle'){S.m=v;S.tab=1;S.ende=S.jahr=null}
   else if(a==='wahl') return auswahl(v);
   else if(a==='zoom'){S.zoom=v;S.ende=S.tage=null}
   else if(a==='jahr'){ if(v==='0') S.jahr = S.jahr==='alle'?null:'alle'; else if(S.jahr!=='alle') S.jahr+=+v }
+  else if(a==='einst') S.form={art:'einst'};
+  else if(a==='design'){S.design=v; try{localStorage.setItem('ecas-design',JSON.stringify(v))}catch(e){}}
+  else if(a==='weg'){                                  // Papierkorb: erst nachfragen
+    const x=readings(m.id).find(x=>x.id===v);
+    return menue([['Wert '+zahlG(x.v,3)+' vom '+tagText(x.d)+' löschen', async()=>{if(await speichere('readings',[{id:v,m:m.id,del:true}])) zeichne()}],['Abbrechen',()=>{}]]);
+  }
+  else if(a==='neu' && v){S.m=v; return aktion('neu')}  // "+" auf einer Zählerkarte
   else if(a==='neu') S.form={art:'wert',d:lokal(new Date()),v:'',c:'',farbe:2,first:false};   // Datum = jetzt
   else if(a==='edit'){const x=readings(m.id).find(x=>x.id===v); S.form={art:'wert',...x,c:x.c||'',farbe:x.farbe??2,first:!!x.first}}
   else if(a==='zurueck') S.form=null;
@@ -500,6 +639,18 @@ document.addEventListener('input',e=>{
   else F[k] = e.target.type==='checkbox' ? e.target.checked : e.target.value;
   pruefe();
 });
+/* Statistik: waagerecht wischen wechselt das Jahr (beide Designs), nur innerhalb der vorhandenen Jahre */
+let wisch=null;
+const haupt = document.getElementById('main');
+haupt.addEventListener('touchstart',e=>{wisch = e.touches.length===1 ? {x:e.touches[0].clientX,y:e.touches[0].clientY} : null},{passive:true});
+haupt.addEventListener('touchend',e=>{
+  if(!wisch || S.form || S.tab!==3 || S.jahr==='alle') return;
+  const dx=e.changedTouches[0].clientX-wisch.x, dy=e.changedTouches[0].clientY-wisch.y; wisch=null;
+  if(Math.abs(dx)<60 || Math.abs(dx)<1.5*Math.abs(dy)) return;       // sonst war es Scrollen oder Tippen
+  const r=readings(meter().id); if(!r.length) return;
+  const neu=Math.min(+r[r.length-1].d.slice(0,4), Math.max(+r[0].d.slice(0,4), S.jahr+(dx<0?1:-1)));
+  if(neu!==S.jahr){S.jahr=neu; zeichne()}                             // nach links = nächstes Jahr
+},{passive:true});
 addEventListener('resize',()=>{if(!S.form) zeichne()});   // Formular nicht neu aufbauen (Tastatur)
 window.claude?.hot?.snapshot?.(()=>S);
 const start = alt => { Object.assign(S, alt||{}); zeichne(); };

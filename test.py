@@ -9,6 +9,7 @@ url = f'http://localhost:{srv.server_port}/'
 with sync_playwright() as p:
     b = p.chromium.launch(); c = b.new_context(viewport={'width':393,'height':800}, has_touch=True); g = c.new_page(); g.set_default_timeout(15000)
     err = []; g.on('pageerror', lambda e: err.append(str(e)))
+    g.add_init_script("if(!localStorage.getItem('ecas-design')) localStorage.setItem('ecas-design','\"alt\"')")
     g.goto(url); foto = lambda n: g.screenshot(path=f'/tmp/{n}.png')
     with g.expect_file_chooser() as fc: g.click('[data-a=import]')
     fc.value.set_files(hier/'ecas-daten.json'); g.wait_for_selector('.row'); foto(0)
@@ -31,5 +32,31 @@ with sync_playwright() as p:
     g.click('[data-a=tab][data-v="0"]'); g.locator('.row').first.dispatch_event('contextmenu')
     with g.expect_download() as d: g.click('text=Alle Werte exportieren')
     print('CSV-Zeilen:', len(open(d.value.path(),encoding='utf-8-sig').read().splitlines()))
-    g.wait_for_timeout(1500); srv.shutdown(); srv.server_close(); g.reload(); print('Offline:', g.locator('.row').count(), 'Zähler')
+    # --- neues Design: umschalten, Karten, Eintragen, Löschen, Wischen ---
+    g.click('[data-a=tab][data-v="0"]'); g.click('[data-a=einst]'); g.click('[data-a=design][data-v=neu]'); g.click('[data-a=zurueck]')
+    g.reload(); g.wait_for_selector('.karte'); foto(10); print('Karten:', g.locator('.karte').count())
+    g.locator('.rund').first.click(); g.fill('[data-w=v]','888888'); foto(11); g.click('[data-a=speichern]')
+    assert '888.888' in g.locator('.karte').first.inner_text()
+    g.locator('.karte .haupt').first.click(); foto(12)
+    erste = lambda: g.locator('.zeileW').first.inner_text()
+    g.locator('[data-a=weg]').first.click(); g.click('text=Abbrechen'); assert '888.888' in erste(), 'ohne Bestätigung gelöscht'
+    g.locator('button[data-a=edit]').first.click(); g.fill('[data-w=v]','777777'); g.click('[data-a=speichern]'); assert '777.777' in erste()
+    g.locator('[data-a=weg]').first.click(); g.click('[data-menue="0"]'); g.wait_for_timeout(200); assert '777.777' not in erste()
+    cdp = c.new_cdp_session(g)
+    def wische(x0,y0,x1,y1):
+        for i in range(6):
+            cdp.send('Input.dispatchTouchEvent',{'type':'touchStart' if i==0 else 'touchMove','touchPoints':[{'x':x0+(x1-x0)*i/5,'y':y0+(y1-y0)*i/5}]}); g.wait_for_timeout(30)
+        cdp.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]}); g.wait_for_timeout(600)
+    oben_y = lambda: g.evaluate("document.getElementById('main').scrollTop")
+    wische(200,600,200,250); print('Werte gescrollt:', oben_y())
+    g.click('[data-a=tab][data-v="2"]'); foto(13)
+    g.click('[data-a=tab][data-v="3"]'); foto(14); jahr = lambda: g.locator('.jahr').inner_text().split()[0]
+    j = int(jahr()); wische(80,500,320,505); assert int(jahr())==j-1, jahr()
+    wische(320,500,80,505); assert int(jahr())==j; wische(320,500,80,505); assert int(jahr())==j, 'über letztes Jahr hinaus'
+    print('Jahr wischen: ok')
+    g.click('[data-a=tab][data-v="0"]'); g.click('[data-a=einst]'); foto(15); g.click('[data-a=design][data-v=alt]'); g.click('[data-a=zurueck]'); assert g.locator('.karte').count()==0
+    g.wait_for_timeout(1500)
+    H.func.do_GET = lambda self: self.send_error(404)
+    g.reload(); print('Bei 404:', g.locator('.row').count(), 'Zähler')
+    srv.shutdown(); srv.server_close(); g.reload(); print('Offline:', g.locator('.row').count(), 'Zähler')
     print('Fehler:', err); b.close()
