@@ -101,6 +101,8 @@ with sync_playwright() as p:
     g.click('[data-a=tab][data-v="3"]'); zeile1=lambda: g.locator('tbody td').first.inner_text()
     v=zeile1(); wische(200,300,205,560); assert zeile1()!=v, 'nach unten wischen wirkt nicht'
     wische(200,560,205,300); assert zeile1()==v, 'nach oben wischen wirkt nicht'; print('Jahr hoch/runter: ok')
+    wische(200,300,205,340); assert zeile1()!=v and zeile1().split()[1]!=v.split()[1], zeile1()   # ein Monat zurück
+    print('Ein Monat zurück:', v, '->', zeile1()); foto(27); wische(200,340,205,300); assert zeile1()==v
     g.click('[data-a=tab][data-v="3"]'); foto(23); assert g.locator('.schnitt').count()==1
     g.click('[data-v=m]'); g.locator('[data-menue]').last.click(); foto(24); print(g.locator('.schnitt').inner_text().replace(chr(10),' | '))
     g.wait_for_timeout(1500)

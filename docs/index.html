@@ -130,6 +130,8 @@ let S = {tab:0, m:lies('ecas-m',null), per:1, einheit:'u', zoom:'J', ende:null, 
    sie ändert sich nur durch die Knöpfe, die Auswahl, Zoomen oder Wischen */
 Object.assign(S, lies('ecas-graph',{}));
 const merkeGraph = () => {try{localStorage.setItem('ecas-graph',JSON.stringify({zoom:S.zoom,tage:S.tage,ende:S.ende,per:S.per}))}catch(e){}};
+/* die 12 Monate der Statistik, der letzte ist S.monat/S.jahr; liefert [Jahr, Monat 0..11] */
+const fenster = () => Array.from({length:12},(_,i)=>{const d=new Date(S.jahr, S.monat-11+i, 1); return [d.getFullYear(), d.getMonth()]});
 const PER = {'/ Std.':1/24,'/ Tag':1,'/ Woche':7,'/ Monat':30.4375,'/ Jahr':365.25};
 const TAG = 864e5, MON = ['Jan.','Feb.','März','Apr.','Mai','Juni','Juli','Aug.','Sept.','Okt.','Nov.','Dez.'];
 const meter = () => meters().find(m=>m.id===S.m) || meters()[0];
@@ -377,7 +379,7 @@ function schnittTabelle(r,m,j){
 /* --- Reiter 4: Statistik als Tabelle oder Balken --- */
 function seiteStats(el,m){
   const r = reihe(m), letzt = r.length ? new Date(r[r.length-1].t) : new Date(), e = esc(einh(m));
-  if(S.jahr===null) S.jahr = letzt.getFullYear();
+  if(S.jahr===null){S.jahr = letzt.getFullYear(); S.monat = 11}
   const alle = S.jahr==='alle';
   const kopf = kopfWahl(m) + `<div class="bar"><button class="btn" data-a="jahr" data-v="0">${alle?'Alle Jahre':'Ein Jahr'}</button>${selKnopf('ansicht',S.ansicht==='T'?'Tabelle':'Balken','schmal')}</div>`;
   const M = (j,mo,n=1) => menge(r,m,new Date(j,mo,1).getTime(),new Date(j,mo+n,1).getTime());
@@ -385,7 +387,7 @@ function seiteStats(el,m){
   if(alle){
     const j0 = r.length ? new Date(r[0].t).getFullYear() : letzt.getFullYear();
     zeilen = Array.from({length:letzt.getFullYear()-j0+1},(_,i)=>({n:String(j0+i), v:M(j0+i,0,12), alt:i?M(j0+i-1,0,12):0}));
-  } else zeilen = MON.map((n,i)=>({n:n+' '+S.jahr, v:M(S.jahr,i), alt:M(S.jahr-1,i)}));
+  } else zeilen = fenster().map(([j,mo])=>({n:MON[mo]+' '+j, k:mo+1, v:M(j,mo), alt:M(j-1,mo)}));
   const farbe = d => (d>0)!==!!m.produktion ? 'plus' : 'minus';   // mehr Verbrauch = rot
   const diff = (v,alt) => !alt||!v ? '<td></td><td></td>' :
     `<td class="${farbe(v-alt)}">${v>alt?'+':''}${zahl(v-alt,1,true)}</td><td class="${farbe(v-alt)}">${v>alt?'+':''}${zahl((v/alt-1)*100)}%</td>`;
@@ -394,7 +396,7 @@ function seiteStats(el,m){
   if(S.ansicht==='T'){
     el.innerHTML = kopf + `<table><thead><tr><th>${alle?'Jahr':'Monat'}</th><th>${m.produktion?'Produktion':'Verbrauch'}</th><th>Letztes Jahr</th><th colspan="2">Änderung</th></tr></thead>
      <tbody>${zeilen.map(z=>`<tr><td>${z.n}</td>${w_(z.v)}${w_(z.alt)}${diff(z.v,z.alt)}</tr>`).join('')}</tbody>
-     <tfoot><tr><td>Gesamt</td>${w_(sv)}${w_(sa)}${diff(sv,sa)}</tr></tfoot></table>${alle?'':schnittTabelle(r,m,S.jahr)+'<p class="hinweis">↑ ↓ wischen: anderes Jahr</p>'}`;
+     <tfoot><tr><td>Gesamt</td>${w_(sv)}${w_(sa)}${diff(sv,sa)}</tr></tfoot></table>${alle?'':schnittTabelle(r,m,S.jahr)+'<p class="hinweis">↑ ↓ wischen: Monate · ← → Jahre</p>'}`;
   } else {
     el.innerHTML = kopf + '<canvas id="c" style="height:380px"></canvas><p class="hinweis">Rot: gewählter Zeitraum · Grau: Vorjahr</p>' + (alle?'':schnittTabelle(r,m,S.jahr));
     const {g,w,h} = leinwand(), max = Math.max(1e-9,...zeilen.flatMap(z=>[z.v,z.alt])), s = schritt(max,8), top = Math.ceil(max/s)*s;
@@ -406,7 +408,7 @@ function seiteStats(el,m){
       g.fillStyle='#777';g.fillRect(x+bw*.1,Y(z.alt),bw*.4,U-Y(z.alt));
       g.fillStyle='#ff4020';g.fillRect(x+bw*.5,Y(z.v),bw*.4,U-Y(z.v));
       g.fillStyle='#fff';
-      if(!alle) g.fillText(i+1,x+bw/2,U+18);
+      if(!alle) g.fillText(z.k,x+bw/2,U+18);
       else if(i%Math.ceil(zeilen.length/7)===0) g.fillText(z.n,x+bw/2,U+18);});
   }
 }
@@ -476,24 +478,24 @@ function neuTrend(el,m){
 /* Statistik: Balken und Zahlen in einer Ansicht; Jahr wechseln durch Wischen (Abschnitt 9) */
 function neuStats(el,m){
   const r = reihe(m), letzt = r.length ? new Date(r[r.length-1].t) : new Date(), e = esc(einh(m));
-  if(S.jahr===null) S.jahr = letzt.getFullYear();
+  if(S.jahr===null){S.jahr = letzt.getFullYear(); S.monat = 11}
   const alle = S.jahr==='alle', kopf = kopfWahl(m);                 // kopfWahl vor dem Rechnen: setzt die Einheit
   const M = (j,mo,n=1) => menge(r,m,new Date(j,mo,1).getTime(),new Date(j,mo+n,1).getTime());
   const j0 = r.length ? new Date(r[0].t).getFullYear() : letzt.getFullYear();
   const zeilen = alle
     ? Array.from({length:letzt.getFullYear()-j0+1},(_,i)=>({n:String(j0+i), v:M(j0+i,0,12), alt:i?M(j0+i-1,0,12):0}))
-    : MON.map((n,i)=>({n:n.replace('.',''), v:M(S.jahr,i), alt:M(S.jahr-1,i)}));
+    : fenster().map(([j,mo])=>({n:MON[mo].replace('.','')+(S.monat===11?'':' '+String(j).slice(2)), v:M(j,mo), alt:M(j-1,mo)}));
   const max = Math.max(1e-9,...zeilen.flatMap(z=>[z.v,z.alt]));
   const farbe = d => (d>0)!==!!m.produktion ? 'plus' : 'minus';
   const proz = (v,alt,n=0) => alt&&v ? `${v>alt?'+':''}${zahlG((v/alt-1)*100,n)}%` : '';
   const sv = zeilen.reduce((s,z)=>s+z.v,0), sa = zeilen.reduce((s,z)=>s+z.alt,0);
-  el.innerHTML = kopf + `<div class="jahr">${alle?'Alle Jahre':S.jahr}<span class="grau">${alle?'&nbsp;':'↑ ↓ wischen: anderes Jahr'}</span></div>
+  el.innerHTML = kopf + `<div class="jahr">${alle?'Alle Jahre':S.monat===11?S.jahr:fenster().filter((_,i)=>i===0||i===11).map(([j,mo])=>MON[mo]+' '+j).join(' – ')}<span class="grau">${alle?'&nbsp;':'↑ ↓ wischen: Monate · ← → Jahre'}</span></div>
     <div class="kpi"><div><span>${m.produktion?'Produktion':'Verbrauch'}</span><b>${zahlG(sv)} ${e}</b></div>
     ${alle?'':`<div><span>zum Vorjahr</span><b class="${farbe(sv-sa)}">${proz(sv,sa,1)||'–'}</b></div>`}</div>`
    + (alle?'':schnittTabelle(r,m,S.jahr))
    + zeilen.map(z=>`<div class="monat"><span>${z.n}</span><span><i style="width:${Math.max(0,z.v)/max*100}%"></i><u style="width:${Math.max(0,z.alt)/max*100}%"></u></span>
        <span class="w">${zahlG(z.v)}</span><span class="${farbe(z.v-z.alt)}">${proz(z.v,z.alt)}</span></div>`).join('')
-   + `<p class="hinweis">${alle?'Rot: Jahr · Grau: Vorjahr':`Rot: ${S.jahr} · Grau: ${S.jahr-1}`}</p>
+   + `<p class="hinweis">${alle?'Rot: Jahr · Grau: Vorjahr':'Rot: gezeigte Monate · Grau: ein Jahr davor'}</p>
       <div class="bar"><button class="btn zweit" data-a="jahr" data-v="0">${alle?'Ein Jahr anzeigen':'Alle Jahre anzeigen'}</button></div>`;
 }
 
@@ -715,9 +717,9 @@ document.addEventListener('input',e=>{
   else F[k] = e.target.type==='checkbox' ? e.target.checked : e.target.value;
   pruefe();
 });
-/* Statistik: wischen wechselt das Jahr, nur innerhalb der vorhandenen Jahre.
-   Nach unten (oder nach rechts) = Jahr davor, nach oben (oder nach links) = nächstes Jahr.
-   Ist die Seite länger als der Bildschirm, wird zuerst normal gescrollt; das Jahr wechselt dann
+/* Statistik: senkrecht wischen verschiebt die 12 Monate (je 40 Pixel ein Monat), seitlich ein ganzes Jahr.
+   Nach unten / rechts = früher, nach oben / links = später, nur innerhalb der vorhandenen Jahre.
+   Ist die Seite länger als der Bildschirm, wird zuerst normal gescrollt; die Monate wandern dann
    nur, wenn man schon ganz oben bzw. ganz unten angefangen hat. */
 let wisch=null;
 const haupt = document.getElementById('main');
@@ -729,12 +731,13 @@ haupt.addEventListener('touchend',e=>{
   const w=wisch; wisch=null;
   if(!w || S.form || S.tab!==3 || S.jahr==='alle') return;
   const dx=e.changedTouches[0].clientX-w.x, dy=e.changedTouches[0].clientY-w.y;
-  let schritte=0;
-  if(Math.abs(dy)>=60 && Math.abs(dy)>1.5*Math.abs(dx)){ if(dy>0 ? w.oben : w.unten) schritte = dy>0 ? -1 : 1 }
-  else if(Math.abs(dx)>=60 && Math.abs(dx)>1.5*Math.abs(dy)) schritte = dx>0 ? -1 : 1;
-  const r=readings(meter().id); if(!schritte || !r.length) return;
-  const neu=Math.min(+r[r.length-1].d.slice(0,4), Math.max(+r[0].d.slice(0,4), S.jahr+schritte));
-  if(neu!==S.jahr){S.jahr=neu; zeichne(); haupt.scrollTop=0}
+  let monate=0;
+  if(Math.abs(dy)>=30 && Math.abs(dy)>1.5*Math.abs(dx)){ if(dy>0 ? w.oben : w.unten) monate = -Math.sign(dy)*Math.max(1,Math.round(Math.abs(dy)/40)) }
+  else if(Math.abs(dx)>=60 && Math.abs(dx)>1.5*Math.abs(dy)) monate = dx>0 ? -12 : 12;
+  const r=readings(meter().id); if(!monate || !r.length) return;
+  const ende = j => +j.d.slice(0,4)*12+11, jetzt = S.jahr*12+S.monat;   // Monate fortlaufend gezählt
+  const neu = Math.min(ende(r[r.length-1]), Math.max(ende(r[0]), jetzt+monate));
+  if(neu!==jetzt){S.jahr=Math.floor(neu/12); S.monat=neu%12; zeichne(); haupt.scrollTop=0}
 },{passive:true});
 addEventListener('resize',()=>{if(!S.form) zeichne()});   // Formular nicht neu aufbauen (Tastatur)
 window.claude?.hot?.snapshot?.(()=>S);

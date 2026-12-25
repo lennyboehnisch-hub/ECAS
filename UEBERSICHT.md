@@ -21,7 +21,7 @@
 | Design umschalten (neu/alt) | ⚙ Einstellungen (`formEinstellungen`), Speicherschlüssel `ecas-design` |
 | Neues Design (Standard) | CSS `body.neu`; 4b: `neuZaehler`, `neuWerte`, `neuTrend`, `neuStats` |
 | Löschen direkt in der Liste (mit Rückfrage) | `neuWerte`, Aktion `weg` |
-| Jahr in der Statistik per Wischen nach oben/unten (ersetzt − und +) | 9. Ereignisse |
+| Statistik: Wischen hoch/runter = monatsweise, seitlich = Jahr (ersetzt − und +) | 9. Ereignisse, `fenster` |
 | Grün hinterlegte Messwerte in der Statistik-Tabelle (altes Design) | CSS `.alt td.w` |
 | Umschalten kWh / € (Werte, Trend, Statistik) | `kopfWahl`, `auswahl`, `wertIn` |
 | Zählerliste (altes Design) | `seiteZaehler` |
