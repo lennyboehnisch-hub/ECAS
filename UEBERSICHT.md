@@ -1,55 +1,36 @@
 # ECAS-Nachbau – Übersicht
 
+**Wichtig:** Ins Git kommen nur Programmcode, niemals Zählerstände oder Exportdateien.
+
 ## Dateien
 | Datei | Inhalt |
 |---|---|
-| `ECAS_Zaehler.xlsx` | Excel-Version (ohne Makros, fürs Handy) |
-| `baue_excel.py` | Erzeugt die Excel aus dem ECAS-Export: `python3 -I baue_excel.py export.db ECAS_Zaehler.xlsx` |
-
-## Was ist wo umgesetzt (Excel)
-| Funktion | Blatt | Code in `baue_excel.py` |
-|---|---|---|
-| Neue Werte eintragen, Datums-Dropdown (heute oben) | Eingabe | Abschnitt "Eingabe" |
-| Wertetabelle, neuester Wert oben (ab Zeile 50) | je Zähler | "Wertetabelle" |
-| Diagramme (Stand, Monat, Jahr, pro Tag, Kosten) | je Zähler, oben | "Diagramme" |
-| Preise und Grundpreise | Preise | "Preise" |
-| Verlauf aus ECAS | Daten | "Daten" |
-| Hilfsrechnungen | Berechnung (ausgeblendet) | "Hilfsrechnung" |
-
-## Rechenregeln
-- Verbrauch = neuer Stand minus vorheriger Stand. Ist der neue Stand kleiner (Zählertausch), zählt er ab 0.
-- Monats- und Jahreswerte werden zwischen zwei Ablesungen linear verteilt.
-- Kosten = Verbrauch × Preis + Grundpreis anteilig (Grundpreis als Jahresbetrag angenommen).
-- Platz: 300 neue Einträge insgesamt, je Zähler-Tabelle 150 zusätzliche Zeilen.
-
-# ECAS-App (Handy)
-
-| Datei | Inhalt |
-|---|---|
-| `app.html` | Quelltext der App (Design, Rechnen, Oberfläche, Speichern) |
-| `baue_app.py` | Setzt die Exportdaten ein -> `index.html` (veröffentlichte Seite) |
-| `test.py`, `test_speichern.py` | Rauchtest der Reiter; Eintragen/Ändern/Löschen/Export |
+| `app.html` | Quelltext der App (einzige Stelle zum Ändern) |
+| `baue_app.py` | `python3 -I baue_app.py <export.db>` erzeugt `docs/`, `index.html`, `ecas-daten.json` |
+| `docs/` | Handy-App für GitHub Pages (ohne Daten, offline-fähig) – **erzeugt, nicht von Hand ändern** |
+| `index.html` | Claude-Variante mit eingebauten Daten (nicht im Git) |
+| `ecas-daten.json` | Datendatei zum Importieren am Handy (nicht im Git) |
+| `baue_excel.py` | Excel-Variante |
+| `test.py` | Test der Handy-App |
 
 ## Was ist wo umgesetzt (`app.html`)
 | Funktion | Abschnitt / Funktion |
 |---|---|
-| Daten laden, Basisdaten + Änderungen | 1. Daten |
-| Verbrauch, Zählertausch, Kosten | 3. Rechnen (`reihe`, `stand`, `menge`) |
+| Daten laden (eingebaut oder importiert) | 1. Daten |
+| Verbrauch, Zählertausch, Skalierung, Kosten | 3. Rechnen (`reihe`, `stand`, `menge`) |
 | Zählerliste | `seiteZaehler` |
-| Wertetabelle (neuester oben) | `seiteWerte` |
-| Verbrauchskurve | `seiteGraph`, `graph` |
+| Werteliste | `seiteWerte` |
+| Trend (Kurve, Punkte, Wischen, Zoomen) | `seiteTrend`, `trend` |
 | Statistik Tabelle/Balken | `seiteStats` |
-| Wert und Zähler bearbeiten | `formWert`, `formZaehler` |
-| Speichern, CSV-Export | 6. Speichern (`speichere`, `exportCsv`) |
+| Auswahllisten, Menü bei langem Drücken | 5. Menüs |
+| Wert hinzufügen, Zähler-Details | 6. Eingabeformulare |
+| Speichern | 7. Speichern |
+| CSV-Export/-Import, Datenimport, Sicherung | 8. Export, Import, Sicherung |
+| Offline, App-Symbol | `baue_app.py` (Service Worker, Manifest, Icon) |
 
-## Hinweise
-- Neue und geänderte Werte liegen in der Datenbank der Seite (`readings`, `meters`).
-- Excel-Datei und App gleichen sich NICHT automatisch ab. Aus der App kommt man per CSV-Export nach Excel.
+## Update veröffentlichen
+1. `app.html` ändern, `python3 -I baue_app.py <export.db>`, `python3 test.py`.
+2. Commit und Push auf `main`. GitHub Pages stellt `docs/` bereit: https://lennyboehnisch-hub.github.io/ECAS/
+3. Am Handy die App schließen und neu öffnen (mit Internet). Die eingetragenen Werte bleiben erhalten.
 
-## Aktualisieren
-1. Änderung in `app.html`, dann `python3 -I baue_app.py <export.db>` und die Tests.
-2. `index.html` als neue Version derselben Seite hochladen (macht Claude): https://claude.ai/artifact/51azBGYdTT5getcsC7NgMd
-3. Am Handy die Seite neu laden. Eingetragene Werte bleiben in der Datenbank erhalten.
-4. Änderung in Git speichern. Exportdatei, `index.html` und Excel gehören nicht ins Git (`.gitignore`).
-
-Wichtig: ids in der Datenbank beibehalten (`b<nr>`, `m<nr>`), sonst passen gespeicherte Werte nicht mehr.
+`ids` (`b<nr>`, `m<nr>`) und die Speicherschlüssel `ecas-basis`/`ecas-aend` nicht umbenennen.

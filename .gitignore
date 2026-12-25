@@ -1,6 +1,7 @@
-# Persoenliche Daten bleiben draussen
+# Persoenliche Daten bleiben draussen (Repository ist oeffentlich!)
 *.db
 *.xlsx
 *.csv
-index.html
+ecas-daten.json
+/index.html
 __pycache__/

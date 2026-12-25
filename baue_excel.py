@@ -81,7 +81,7 @@ breiten(daten, {"A": 22, "B": 15, "C": 10, "D": 26})
 ein["A1"] = "Neuer Wert: gelbe Zeile ausfüllen (Zähler, Datum, Stand). Nächster Wert = nächste freie Zeile."
 ein["A1"].font = F(bold=True); ein["A1"].alignment = Alignment(wrap_text=True, vertical="top")
 ein.merge_cells("A1:E1"); ein.row_dimensions[1].height = 44
-ein["A2"] = "Beispiel: Wasser | heute | 801"; ein["A2"].font = F(italic=True, size=9, color="808080")
+ein["A2"] = "Beispiel: Wasser | heute | 1234"; ein["A2"].font = F(italic=True, size=9, color="808080")
 kopf(ein, 3, ["Zähler", "Datum", "Stand", "Zuletzt", "Kommentar"])
 E1, E2 = 4, 3 + NEU
 for r in range(E1, E2 + 1):

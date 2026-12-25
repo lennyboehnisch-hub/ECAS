@@ -1,0 +1,522 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ECAS Zähler</title>
+<meta name="claude:search" content="Zählerbuch im Stil der ECAS-App. Zählerstände eintragen, Werteliste, Trendkurve und Statistik. Schwarzes Design mit blauer Leiste fürs Handy.">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#000000">
+<link rel="icon" href="icon-192.png">
+<style>
+/* ===== Aussehen wie ECAS auf Android: schwarz, dunkelblaue Knöpfe, gelbe Akzente ===== */
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+:root{color-scheme:dark;--blau:#1a237e;--gelb:#ffe082;--menue:#3f51b5}
+html,body{height:100%;background:#000;color:#fff;font:16px/1.25 Roboto,system-ui,sans-serif;overflow:hidden}
+#app{display:flex;flex-direction:column;height:100%;height:100dvh;max-width:540px;margin:0 auto}
+#main{flex:1;overflow:auto;min-height:0}
+nav{display:grid;grid-template-columns:repeat(4,1fr);background:var(--blau);min-height:58px}
+nav button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;background:none;border:0;color:#c5cae9;font:inherit;font-size:14px}
+nav button[aria-selected=true]{color:var(--gelb)}
+nav svg{width:26px;height:26px}
+button{font:inherit;color:inherit;cursor:pointer}
+.bar{display:flex;gap:8px;padding:4px 4px;align-items:center}
+.btn{flex:1;background:var(--blau);border:0;border-radius:3px;min-height:44px;color:#fff}
+.btn:disabled{opacity:.4}
+.sel{flex:1;min-width:0;display:flex;justify-content:space-between;align-items:center;gap:6px;background:none;border:0;border-bottom:2px solid var(--gelb);min-height:44px;padding:0 8px;text-align:left}
+.sel span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.sel::after{content:'▾';color:var(--gelb)}
+.sel.schmal{flex:0 0 100px}
+.row{display:flex;justify-content:space-between;align-items:flex-end;gap:8px;width:100%;padding:3px 2px 6px;border:0;border-bottom:1px solid #444;background:none;text-align:left;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.row.sel-z{background:var(--blau)}
+.gross{font-size:22px}.name{font-weight:700}.gross small{font-size:16px}
+.klein{font-size:14px}.r{text-align:right;white-space:nowrap}
+.c1{background:#5f0f10}.c3{background:#60600f}.c4{background:#206010}.c5{background:#101060}
+.fuss{position:sticky;bottom:0;background:#808080;color:#000;text-align:center;padding:8px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:4px 2px;text-align:right;white-space:nowrap;font-weight:400}th:first-child,td:first-child{text-align:left}
+thead th{border-bottom:2px solid #fff}td.w{color:#9e9e9e}tfoot td{border-top:2px solid #fff}
+.plus{color:#f22}.minus{color:#1a1}
+canvas{display:block;width:100%;touch-action:none}
+.form{padding:6px 8px;display:flex;flex-direction:column;gap:12px}
+.titel{background:#808080;text-align:center;font-weight:700;font-size:20px;padding:6px;margin:4px 4px 0}
+.form input[type=text],.form input[type=date],.form input[type=time],textarea{width:100%;background:none;color:#fff;border:0;border-bottom:1px solid #999;font:inherit;font-size:20px;padding:6px 4px;border-radius:0;outline:none;min-height:40px}
+.form input:focus,textarea:focus{border-bottom:2px solid var(--gelb)}
+.form input.knopf{background:var(--blau);border:0;border-radius:3px;text-align:center}
+label{display:block}
+.zeile{display:flex;gap:10px;align-items:flex-end}.zeile>*{flex:1;min-width:0}
+.haken{display:flex;gap:10px;align-items:center;min-height:34px}
+.haken input[type=checkbox]{width:22px;height:22px;flex:0 0 22px;accent-color:var(--gelb)}
+input[type=range]{width:100%;accent-color:var(--gelb)}
+.aus{opacity:.35}
+.farben{display:flex;gap:6px}.farben button{flex:1;height:64px;border:1px solid #777;border-radius:6px}
+.farben button[aria-pressed=true]{border:4px solid #fff}
+.warn{color:#fb5;font-size:14px}.hinweis{padding:10px;color:#bbb;font-size:14px}
+#menue{position:fixed;inset:0;z-index:9;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.5)}
+#menue[hidden]{display:none}
+#menue div{background:#303030;min-width:230px;max-width:90%;max-height:80%;overflow:auto;border-radius:3px}
+#menue div.wahl{background:var(--menue)}
+#menue button{display:block;width:100%;background:none;border:0;text-align:left;padding:14px 22px;font-size:19px}
+</style></head><body>
+<div id="app"><main id="main"></main><nav id="nav"></nav></div>
+<div id="menue" hidden></div>
+<input type="file" id="datei" hidden>
+<script id="basis" type="application/json"></script>
+<script>
+"use strict";
+/* ===== 1. Daten =====
+   basis = Ausgangsdaten: in der Claude-Version fest in der Seite, in der
+   Handy-Version per "Daten importieren" und auf dem Gerät gespeichert.
+   aend  = Änderungen; gleiche id überschreibt den Basiswert, del:true blendet aus.
+   Claude-Version speichert aend in der Datenbank, Handy-Version im localStorage. */
+const lies = (k,sonst) => {try{return JSON.parse(localStorage.getItem(k))||sonst}catch(e){return sonst}};
+const eingebaut = JSON.parse(document.getElementById('basis').textContent||'null');
+const HANDY = !eingebaut;                       // ohne eingebaute Daten = eigenständige App
+let basis = eingebaut || lies('ecas-basis',{meters:[],readings:[]});
+let aend = HANDY ? lies('ecas-aend',{readings:{},meters:{}}) : {readings:{},meters:{}};
+let db = null, dbStatus = HANDY?'ok':'lädt', downloads = null;
+
+const zusammen = art => Object.values(Object.assign({}, ...basis[art].map(x=>({[x.id]:x})), aend[art])).filter(x=>!x.del);
+const meters = () => zusammen('meters').sort((a,b)=>(a.rang??-1)-(b.rang??-1) || (+b.id.slice(1))-(+a.id.slice(1)));   // Reihenfolge wie im Original
+const readings = mid => zusammen('readings').filter(x=>x.m===mid).sort((a,b)=>a.d<b.d?-1:1);
+
+/* ===== 2. Zustand der Oberfläche ===== */
+let S = {tab:0, m:lies('ecas-m',null), per:1, einheit:'u', zoom:'J', ende:null, jahr:null, ansicht:'T', form:null};
+const PER = {'/ Std.':1/24,'/ Tag':1,'/ Woche':7,'/ Monat':30.4375,'/ Jahr':365.25};
+const TAG = 864e5, MON = ['Jan.','Feb.','März','Apr.','Mai','Juni','Juli','Aug.','Sept.','Okt.','Nov.','Dez.'];
+const meter = () => meters().find(m=>m.id===S.m) || meters()[0];
+const voll = m => m.info ? m.name+' '+m.info : m.name;
+const zahl = (v,n=1,fest=false) => v.toLocaleString('de-DE',{maximumFractionDigits:n,minimumFractionDigits:fest?n:0,useGrouping:false});
+const esc = s => String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const zeit = d => new Date(d).getTime();
+const tagText = d => new Date(d).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit',year:'numeric'});
+const datum = d => tagText(d)+' '+d.slice(11,16);
+const dauer = ms => {const h=Math.round(ms/36e5); return h<24 ? h+' h' : Math.floor(h/24)+' d'+(h%24?', '+h%24+' h':'')};
+const perText = () => Object.keys(PER).find(k=>PER[k]===S.per);
+
+/* ===== 3. Rechnen =====
+   Verbrauch zwischen zwei Ablesungen: "erste Messung" = 0; kleinerer Stand
+   (Zählertausch) = neuer Stand, sonst Differenz. Optionen: abwärts, beide
+   Richtungen, Skalierung. */
+function reihe(m){
+  const r = readings(m.id), f = m.skaliert ? (m.faktor||1) : 1; let summe = 0;
+  return r.map((x,i)=>{
+    const p = r[i-1]; let d = 0;
+    if(p && !x.first){
+      d = m.abwaerts ? p.v-x.v : x.v-p.v;
+      if(d<0 && !m.beide) d = m.abwaerts ? 0 : x.v;
+    }
+    summe += d*f;
+    return {...x, t:zeit(x.d), diff:d*f, summe, dt: p ? zeit(x.d)-zeit(p.d) : 0};
+  });
+}
+/* aufgelaufener Verbrauch zum Zeitpunkt t, linear zwischen den Ablesungen */
+function stand(r,t){
+  if(!r.length || t<=r[0].t) return 0;
+  let lo=0, hi=r.length-1;
+  if(t>=r[hi].t) return r[hi].summe;
+  while(hi-lo>1){const mi=(lo+hi)>>1; if(r[mi].t<=t) lo=mi; else hi=mi}
+  const a=r[lo], b=r[hi];
+  return a.summe + (b.summe-a.summe)*(t-a.t)/(b.t-a.t || 1);
+}
+/* Verbrauch (oder Kosten) im Zeitraum [a,b) */
+function menge(r,m,a,b){
+  const u = stand(r,b)-stand(r,a);
+  if(S.einheit!=='k') return u;
+  const tage = r.length ? Math.max(0, Math.min(b,r[r.length-1].t)-Math.max(a,r[0].t))/TAG : 0;
+  return u*(m.preis||0) + (m.grund||0)*tage/365;
+}
+const einh = m => S.einheit==='k' ? (m.waehrung||'€') : m.unit;
+
+/* ===== 4. Oberfläche ===== */
+const ICONS = ['<path d="M12 3 2 12h3v8h5v-6h4v6h5v-8h3z"/>',
+  '<path d="M3 5h4v4H3zm6 0h12v4H9zM3 10h4v4H3zm6 0h12v4H9zM3 15h4v4H3zm6 0h12v4H9z"/>',
+  '<path d="M3 17l6-6 5 4 7-8" fill="none" stroke="currentColor" stroke-width="2.4"/><circle cx="3" cy="17" r="2"/><circle cx="9" cy="11" r="2"/><circle cx="14" cy="15" r="2"/><circle cx="21" cy="7" r="2"/>',
+  '<path fill-rule="evenodd" d="M4 3h16a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zm3 7v7h2v-7zm4-3v10h2V7zm4 6v4h2v-4z"/>'];
+const NAMEN = ['Zähler','Werte','Trend','Statistik'];
+function zeichne(){
+  const main = document.getElementById('main'), nav = document.getElementById('nav'), m = meter();
+  S.m = m ? m.id : null; try{localStorage.setItem('ecas-m',JSON.stringify(S.m))}catch(e){}
+  nav.hidden = !!S.form; nav.style.display = S.form?'none':'';
+  nav.innerHTML = NAMEN.map((n,i)=>`<button data-a="tab" data-v="${i}" aria-selected="${S.tab===i}" aria-label="${n}"><svg viewBox="0 0 24 24" fill="currentColor">${ICONS[i]}</svg>${S.tab===i?n:''}</button>`).join('');
+  if(S.form) return S.form.art==='wert' ? formWert(main) : formZaehler(main);
+  if(!m) return leer(main);
+  [seiteZaehler, seiteWerte, seiteTrend, seiteStats][S.tab](main, m);
+}
+const statusZeile = () => dbStatus==='ok' ? '' : `<p class="hinweis">${dbStatus==='lädt'?'Gespeicherte Werte werden geladen …':'Speichern ist in dieser Ansicht nicht möglich.'}</p>`;
+function leer(el){
+  el.innerHTML = `<p class="hinweis">Noch keine Daten auf diesem Handy. Tippe auf „Daten importieren“ und wähle die Datei <b>ecas-daten.json</b>.</p>
+  <div class="bar"><button class="btn" data-a="import">Daten importieren</button></div><div class="bar"><button class="btn" data-a="zneu">Neuen Zähler anlegen</button></div>`;
+}
+const selKnopf = (feld,text,kl='') => `<button class="sel ${kl}" data-a="wahl" data-v="${feld}"><span>${esc(text)}</span></button>`;
+const kopfWahl = m => { if(!m.preis || m.unit===(m.waehrung||'€')) S.einheit='u';
+  return `<div class="bar">${selKnopf('m',voll(m))}${selKnopf('einheit',einh(m),'schmal')}</div>` };
+
+/* --- Reiter 1: Zählerliste (lang drücken = Menü) --- */
+function seiteZaehler(el){
+  el.innerHTML = statusZeile() + meters().map(m=>{
+    const r = readings(m.id), x = r[r.length-1];
+    return `<button class="row" data-a="waehle" data-v="${esc(m.id)}" data-lang="1">
+      <span><span class="klein">${esc(m.info||'')}&nbsp;</span><br><span class="gross name">${esc(m.name)}</span></span>
+      <span class="r"><span class="klein">${x?datum(x.d):'&nbsp;'}</span><br><span class="gross">${x?zahl(x.v,3):'–'} <small>${esc(m.unit)}</small></span></span></button>`}).join('')
+   + '<p class="hinweis">Lange auf einen Zähler drücken: Export, Import, Wert hinzufügen, bearbeiten, löschen.</p>';
+}
+/* --- Reiter 2: komplette Wertetabelle, neuester Wert oben --- */
+function seiteWerte(el,m){
+  const r = reihe(m), tage = r.length>1 ? (r[r.length-1].t-r[0].t)/TAG : 0, ges = r.length ? r[r.length-1].summe : 0;
+  el.innerHTML = statusZeile() + `<div class="bar">${selKnopf('m',voll(m))}</div>
+    <div class="bar"><button class="btn" data-a="neu">Wert hinzufügen</button>${selKnopf('per',perText(),'schmal')}</div>`
+   + r.slice().reverse().map(x=>`<button class="row c${x.farbe??2}" data-a="edit" data-v="${esc(x.id)}">
+      <span><span class="gross"><b>${zahl(x.v,3)}</b> <small>${esc(m.unit)}</small></span><br><span class="klein">${x.dt?`${x.diff<0?'':'+'}${zahl(x.diff,2)} ${esc(m.unit)} / ${dauer(x.dt)}`:'Erste Messung'}${x.c?' · '+esc(x.c):''}</span></span>
+      <span class="r">${datum(x.d)}<br>${x.dt>TAG/4?`${zahl(x.diff/(x.dt/TAG)*S.per,3)} ${esc(m.unit)} ${perText()}`:'&nbsp;'}</span></button>`).join('')
+   + `<div class="fuss">Gesamt: ${zahl(ges)} ${esc(m.unit)} (${zahl(tage?ges/tage*S.per:0,3)} ${esc(m.unit)} ${perText()})</div>`;
+}
+
+/* --- Reiter 3: Trend (rote Kurve, grüne Messpunkte) --- */
+const ZOOM = {J:800, M:80, W:21};          // sichtbare Tage je Knopf
+function seiteTrend(el,m){
+  el.innerHTML = kopfWahl(m) + `<div class="bar">${[['Jahr','J'],['Monat','M'],['Woche','W']].map(([t,v])=>
+     `<button class="btn" data-a="zoom" data-v="${v}">${t}</button>`).join('')}${selKnopf('per',perText(),'schmal')}</div><canvas id="c"></canvas>`;
+  const c = document.getElementById('c');
+  c.style.height = Math.max(300, el.clientHeight - c.offsetTop + el.offsetTop - 2)+'px';
+  trend(m);
+}
+function leinwand(){
+  const c = document.getElementById('c'), w = c.clientWidth, h = c.clientHeight, k = window.devicePixelRatio||1;
+  c.width = w*k; c.height = h*k;
+  const g = c.getContext('2d'); g.scale(k,k); g.font = '14px Roboto,sans-serif';
+  return {c,g,w,h};
+}
+/* "schöne" Schrittweite für ungefähr n Achsenmarken */
+function schritt(spanne,n){
+  const roh = (spanne||1)/n, z = 10**Math.floor(Math.log10(roh));
+  return [1,2,5,10].map(f=>f*z).find(v=>v>=roh);
+}
+function trend(m){
+  const r = reihe(m), {c,g,w,h} = leinwand();
+  /* Messpunkte: Rate je Ableseintervall, am Ableseende eingezeichnet */
+  const pts = [];
+  for(let i=1;i<r.length;i++){
+    if(r[i].dt<=TAG/4 || r[i].first) continue;
+    pts.push({t:r[i].t, v:menge(r,m,r[i-1].t,r[i].t)/(r[i].dt/TAG)*S.per});
+  }
+  if(pts.length<2){g.fillStyle='#bbb';g.fillText('Noch zu wenig Werte',20,40);return}
+  const spanne = (S.tage || ZOOM[S.zoom])*TAG, ende = Math.min(S.ende??pts[pts.length-1].t, pts[pts.length-1].t), anf = ende-spanne;
+  /* Glättung wie in den Zähler-Details: Werte (vsf) und Trend (tsf), 0..100 */
+  const glatt = (p,s) => p.map((q,i)=>{const a=p[i-1]||q, b=p[i+1]||q; return {t:q.t, v:q.v*(1-s)+(a.v+b.v)/2*s}});
+  let kurve = glatt(pts,(m.vsf??50)/250);
+  kurve = glatt(kurve,(m.tsf??50)/300);
+  const sicht = pts.filter(p=>p.t>=anf&&p.t<=ende);
+  const werte = sicht.length ? sicht.map(p=>p.v) : [0,1];
+  let lo = Math.min(...werte), hi = Math.max(...werte);
+  const s = schritt((hi-lo)*1.15, 18);
+  lo = Math.max(lo<0?-1e12:0, Math.floor(lo/s)*s - (lo>s?s:0)); hi = Math.ceil(hi/s)*s + s;
+  const L=40, T=40, U=h-46, X=t=>L+(t-anf)/spanne*(w-L), Y=v=>U-(v-lo)/(hi-lo)*(U-T);
+  g.lineWidth=1; g.strokeStyle='#333'; g.fillStyle='#fff'; g.textAlign='right';
+  for(let v=lo;v<=hi+s/2;v+=s){
+    g.beginPath();g.moveTo(L,Y(v));g.lineTo(w,Y(v));g.stroke();
+    g.fillText(zahl(v,3),L-8,Y(v)+5);
+  }
+  /* x-Achse: Monatsraster (weit) oder Tagesraster (nah) */
+  g.textAlign='center';
+  const tage = spanne/TAG, marke = new Date(anf); marke.setHours(0,0,0,0);
+  if(tage>120){marke.setDate(1)}
+  for(let i=0;i<500;i++){
+    const t=marke.getTime(); if(t>ende) break;
+    if(t>=anf){
+      g.strokeStyle='#333';g.beginPath();g.moveTo(X(t),T);g.lineTo(X(t),U);g.stroke();
+      g.strokeStyle='#fff';g.beginPath();g.moveTo(X(t),U);g.lineTo(X(t),U+10);g.stroke();
+      g.fillStyle='#fff'; g.fillText(tage>120?marke.getMonth()+1:marke.getDate(),X(t),U+27);
+    }
+    if(tage>120) marke.setMonth(marke.getMonth()+(tage>2200?12:tage>1100?6:3), 1);
+    else marke.setDate(marke.getDate()+Math.max(1,Math.round(tage/8)));
+  }
+  /* graue Jahres- bzw. Monatsbeschriftung unter der Achse */
+  g.fillStyle='#9e9e9e'; g.font='18px Roboto,sans-serif';
+  const d = new Date(anf);
+  if(tage>120){ for(let j=d.getFullYear(); j<=new Date(ende).getFullYear(); j++){
+      const x=X(new Date(j,6,1).getTime()); if(x>L+15&&x<w-15) g.fillText(j,x,U+45)} }
+  else g.fillText(MON[new Date(ende).getMonth()]+' '+new Date(ende).getFullYear(),w/2,U+45);
+  g.font='14px Roboto,sans-serif';
+  g.strokeStyle='#fff';g.lineWidth=2;g.beginPath();g.moveTo(L,T);g.lineTo(L,U);g.lineTo(w,U);g.stroke();
+  g.fillStyle='#fff'; g.textAlign='left'; g.fillText(`${einh(m)} ${perText()}`,2,18);
+  g.textAlign='center'; g.fillText('Verbrauchsintensität',w/2+14,18);
+  g.save(); g.beginPath(); g.rect(L+1,T-6,w-L,U-T+5); g.clip();
+  /* weiche Kurve ohne Überschwingen (monotone kubische Interpolation) */
+  const k = kurve.map(p=>({x:X(p.t),y:Y(p.v)})), n=k.length;
+  const dx=[], st=[]; for(let i=0;i<n-1;i++){dx[i]=k[i+1].x-k[i].x||.001; st[i]=(k[i+1].y-k[i].y)/dx[i]}
+  const tg = k.map((_,i)=> i===0?st[0] : i===n-1?st[n-2] : st[i-1]*st[i]<=0?0 : 2/(1/st[i-1]+1/st[i]));
+  g.strokeStyle='#ff4020'; g.lineWidth=3; g.lineJoin='round'; g.beginPath(); g.moveTo(k[0].x,k[0].y);
+  for(let i=0;i<n-1;i++){const h3=dx[i]/3;
+    g.bezierCurveTo(k[i].x+h3,k[i].y+tg[i]*h3, k[i+1].x-h3,k[i+1].y-tg[i+1]*h3, k[i+1].x,k[i+1].y)}
+  g.stroke();
+  g.fillStyle='#1f1'; sicht.forEach(p=>{g.beginPath();g.arc(X(p.t),Y(p.v),2.6,0,7);g.fill()});
+  g.restore();
+  /* Wischen verschiebt, zwei Finger zoomen */
+  const finger = new Map(); let start=null;
+  const merke = () => {const p=[...finger.values()]; start={x:p[0], abst:p[1]!==undefined?Math.abs(p[1]-p[0]):0, ende, tage}};
+  c.onpointerdown = e=>{c.setPointerCapture(e.pointerId); finger.set(e.pointerId,e.clientX); merke()};
+  c.onpointerup = c.onpointercancel = e=>{finger.delete(e.pointerId); if(finger.size) merke()};
+  c.onpointermove = e=>{
+    if(!finger.has(e.pointerId)) return;
+    finger.set(e.pointerId,e.clientX); const p=[...finger.values()];
+    if(p.length>1 && start.abst) S.tage = Math.min(6000,Math.max(14, start.tage*start.abst/Math.max(20,Math.abs(p[1]-p[0]))));
+    else if(p.length===1) S.ende = Math.max(pts[0].t+spanne/4, Math.min(pts[pts.length-1].t, start.ende-(p[0]-start.x)/(w-L)*spanne));
+    const h = [c.onpointerdown,c.onpointerup,c.onpointermove];   // beim Neuzeichnen Gesten behalten
+    trend(m); [c.onpointerdown,c.onpointerup,c.onpointermove]=h; c.onpointercancel=h[1];
+  };
+}
+/* --- Reiter 4: Statistik als Tabelle oder Balken --- */
+function seiteStats(el,m){
+  const r = reihe(m), letzt = r.length ? new Date(r[r.length-1].t) : new Date(), e = esc(einh(m));
+  if(S.jahr===null) S.jahr = letzt.getFullYear();
+  const alle = S.jahr==='alle';
+  const kopf = kopfWahl(m) + `<div class="bar"><button class="btn" data-a="jahr" data-v="-1">-</button><button class="btn" data-a="jahr" data-v="0">${alle?'Alle Jahre':'Ein Jahr'}</button><button class="btn" data-a="jahr" data-v="1">+</button>${selKnopf('ansicht',S.ansicht==='T'?'Tabelle':'Balken','schmal')}</div>`;
+  const M = (j,mo,n=1) => menge(r,m,new Date(j,mo,1).getTime(),new Date(j,mo+n,1).getTime());
+  let zeilen;
+  if(alle){
+    const j0 = r.length ? new Date(r[0].t).getFullYear() : letzt.getFullYear();
+    zeilen = Array.from({length:letzt.getFullYear()-j0+1},(_,i)=>({n:String(j0+i), v:M(j0+i,0,12), alt:i?M(j0+i-1,0,12):0}));
+  } else zeilen = MON.map((n,i)=>({n:n+' '+S.jahr, v:M(S.jahr,i), alt:M(S.jahr-1,i)}));
+  const farbe = d => (d>0)!==!!m.produktion ? 'plus' : 'minus';   // mehr Verbrauch = rot
+  const diff = (v,alt) => !alt||!v ? '<td></td><td></td>' :
+    `<td class="${farbe(v-alt)}">${v>alt?'+':''}${zahl(v-alt,1,true)}</td><td class="${farbe(v-alt)}">${v>alt?'+':''}${zahl((v/alt-1)*100)}%</td>`;
+  const sv = zeilen.reduce((s,z)=>s+z.v,0), sa = zeilen.reduce((s,z)=>s+z.alt,0);
+  const w_ = v => `<td class="w">${zahl(v,1,true)} ${e}</td>`;
+  if(S.ansicht==='T'){
+    el.innerHTML = kopf + `<table><thead><tr><th>${alle?'Jahr':'Monat'}</th><th>${m.produktion?'Produktion':'Verbrauch'}</th><th>Letztes Jahr</th><th colspan="2">Änderung</th></tr></thead>
+     <tbody>${zeilen.map(z=>`<tr><td>${z.n}</td>${w_(z.v)}${w_(z.alt)}${diff(z.v,z.alt)}</tr>`).join('')}</tbody>
+     <tfoot><tr><td>Gesamt</td>${w_(sv)}${w_(sa)}${diff(sv,sa)}</tr></tfoot></table>`;
+  } else {
+    el.innerHTML = kopf + '<canvas id="c" style="height:380px"></canvas><p class="hinweis">Rot: gewählter Zeitraum · Grau: Vorjahr</p>';
+    const {g,w,h} = leinwand(), max = Math.max(1e-9,...zeilen.flatMap(z=>[z.v,z.alt])), s = schritt(max,8), top = Math.ceil(max/s)*s;
+    const L=46,T=24,U=h-26,Y=v=>U-v/top*(U-T),bw=(w-L)/zeilen.length;
+    g.strokeStyle='#333'; g.fillStyle='#fff'; g.textAlign='right';
+    for(let v=0;v<=top+s/2;v+=s){g.beginPath();g.moveTo(L,Y(v));g.lineTo(w,Y(v));g.stroke();g.fillText(zahl(v,2),L-6,Y(v)+5)}
+    g.textAlign='left'; g.fillText(einh(m),4,14); g.textAlign='center';
+    zeilen.forEach((z,i)=>{const x=L+i*bw;
+      g.fillStyle='#777';g.fillRect(x+bw*.1,Y(z.alt),bw*.4,U-Y(z.alt));
+      g.fillStyle='#ff4020';g.fillRect(x+bw*.5,Y(z.v),bw*.4,U-Y(z.v));
+      g.fillStyle='#fff';
+      if(!alle) g.fillText(i+1,x+bw/2,U+18);
+      else if(i%Math.ceil(zeilen.length/7)===0) g.fillText(z.n,x+bw/2,U+18);});
+  }
+}
+
+/* ===== 5. Menüs (Auswahllisten und langes Drücken) ===== */
+let menuAktionen = [];
+function menue(eintraege, klasse=''){
+  menuAktionen = eintraege.map(e=>e[1]);
+  const el = document.getElementById('menue');
+  el.innerHTML = `<div class="${klasse}">${eintraege.map((e,i)=>`<button data-menue="${i}">${esc(e[0])}</button>`).join('')}</div>`;
+  el.hidden = false;
+}
+const zu = () => document.getElementById('menue').hidden = true;
+function auswahl(feld){
+  const m = meter(), setze = (k,v) => () => {S[k]=v; if(k==='m') S.ende=S.jahr=null; zeichne()};
+  const listen = {
+    m: meters().map(x=>[voll(x), setze('m',x.id)]),
+    einheit: [[m.unit,setze('einheit','u')], ...(m.preis&&m.unit!==(m.waehrung||'€')?[[m.waehrung||'€',setze('einheit','k')]]:[])],
+    per: Object.entries(PER).map(([t,v])=>[t,setze('per',v)]),
+    ansicht: [['Tabelle',setze('ansicht','T')],['Balken',setze('ansicht','B')]]
+  };
+  menue(listen[feld],'wahl');
+}
+function zaehlerMenue(id){
+  const waehle = () => {S.m=id};
+  menue([
+    ['CSV Export',   ()=>{waehle(); exportCsv([meter()])}],
+    ['CSV Import',   ()=>{waehle(); datei('csv')}],
+    ['Wert hinzufügen', ()=>{waehle(); aktion('neu')}],
+    ['Zähler editieren', ()=>{waehle(); aktion('zedit')}],
+    ['Zähler löschen', ()=>{waehle(); menue([['„'+meter().name+'“ wirklich löschen',()=>loescheZaehler(id)],['Abbrechen',()=>{}]])}],
+    ['Zähler hinzufügen', ()=>aktion('zneu')],
+    ['Alle Werte exportieren', ()=>exportCsv(meters())],
+    ...(HANDY?[['Daten importieren', ()=>datei('json')],['Sicherung speichern', sicherung]]:[])
+  ]);
+}
+
+/* ===== 6. Eingabeformulare ===== */
+const lokal = d => new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,19);
+const FARBEN = [[1,'#5f0f10','rot'],[3,'#60600f','gelb'],[4,'#206010','grün'],[5,'#101060','blau'],[2,'#000','schwarz']];
+function formWert(el){
+  const F = S.form, m = meter(), vor = readings(m.id).filter(x=>x.id!==F.id && x.d<F.d).pop();
+  el.innerHTML = `<div class="titel">${esc(voll(m))}</div><div class="form">
+   <div class="zeile"><input class="knopf" style="flex:1.6" type="date" data-w="tag" aria-label="Datum" value="${F.d.slice(0,10)}">
+     <input class="knopf" type="time" data-w="uhr" aria-label="Uhrzeit" value="${F.d.slice(11,16)}">
+     <div class="r" style="flex:0 0 auto">${vor?tagText(vor.d)+'<br>'+zahl(vor.v,3)+' '+esc(m.unit):''}</div></div>
+   <div class="zeile"><div class="zeile"><input type="text" inputmode="decimal" data-w="v" aria-label="Stand" value="${esc(F.v)}"><span class="gross" style="flex:0 0 auto">${esc(m.unit)}</span></div>
+     <label class="haken"><input type="checkbox" data-w="first"${F.first?' checked':''}> Erste Messung</label></div>
+   <p class="warn" id="warn"></p>
+   <label>Kommentar:<textarea data-w="c" rows="2">${esc(F.c)}</textarea></label>
+   <div>Farbmarkierung:<div class="farben">${FARBEN.map(([i,c,n])=>`<button style="background:${c}" data-a="farbe" data-v="${i}" aria-label="${n}" aria-pressed="${F.farbe===i}"></button>`).join('')}</div></div>
+   <div class="zeile"><button class="btn" data-a="zurueck">Zurück</button><button class="btn" data-a="speichern" style="flex:1.6">${F.id?'Änderungen sichern':'Wert hinzufügen'}</button></div>
+   ${F.id?`<button class="btn" data-a="loeschen">${F.sicher?'Wirklich löschen?':'Wert löschen'}</button>`:''}
+   <p class="warn" id="fehler"></p></div>`;
+  pruefe();
+}
+function pruefe(){
+  const F=S.form, w=document.getElementById('warn'); if(!w) return;
+  const v=num(F.v), m=meter(), vor=readings(m.id).filter(x=>x.id!==F.id&&x.d<F.d).pop();
+  w.textContent = vor && !F.first && !m.beide && (m.abwaerts?v>vor.v:v<vor.v) ? 'Achtung: passt nicht zum vorherigen Stand. Tippfehler oder neuer Zähler?' : '';
+}
+function formZaehler(el){
+  const F=S.form;
+  const t=(titel,k,mode='text')=>`<label>${titel}<input type="text" data-w="${k}" inputmode="${mode}" value="${esc(F[k])}"></label>`;
+  const h=(titel,k,aus)=>`<label class="haken${aus?' aus':''}"><input type="checkbox" data-w="${k}"${F[k]?' checked':''}${aus?' disabled':''}> ${titel}</label>`;
+  const regler=(titel,k)=>`<label class="haken">${titel} - <input type="range" min="0" max="100" data-w="${k}" value="${F[k]}"> +</label>`;
+  el.innerHTML = `<div class="titel">Zähler-Details</div><div class="form">
+   <div class="zeile"><div style="flex:3">${t('Zähler-Name:','name')}</div>${t('Einheit:','unit')}</div>
+   <div class="zeile">${t('Währung:','waehrung')}${t('Kosten/Einheit:','preis','decimal')}${t('Kosten/Jahr:','grund','decimal')}</div>
+   ${t('Kommentar:','info')}
+   ${regler('Werte-Glättung:','vsf')}${regler('Trend-Glättung:','tsf')}
+   <div class="zeile">${h('Skaliert: 1 Zählerschritt =','skaliert')}<div style="flex:0 0 80px">${t('&nbsp;','faktor','decimal')}</div></div>
+   ${h('Einheit des Zählers:','x1',true)}${h('Zähler zählt abwärts','abwaerts')}${h('Zähler läuft in beide Richtungen','beide')}${h('Zähler zählt Energieproduktion','produktion')}${h('Virtueller Zähler','x2',true)}
+   <div class="zeile"><button class="btn" data-a="zurueck">Zurück</button><button class="btn" data-a="zspeichern">Änderungen sichern</button></div><p class="warn" id="fehler"></p></div>`;
+}
+
+/* ===== 7. Speichern ===== */
+const meldung = t => menue([[t,()=>{}],['OK',()=>{}]]);
+const num = s => {const t=String(s).trim().replace(',','.'); return t===''?NaN:Number(t)};
+/* Ein oder mehrere Objekte speichern; liefert false, wenn nicht gespeichert wurde */
+async function speichere(art, liste){
+  const fehler = t => {const e=document.getElementById('fehler'); if(e) e.textContent=t; else meldung(t); return false};
+  if(HANDY){
+    const neu = {...aend, [art]:{...aend[art], ...Object.fromEntries(liste.map(o=>[o.id,o]))}};
+    try{localStorage.setItem('ecas-aend',JSON.stringify(neu))}catch(e){return fehler('Speichern fehlgeschlagen: Speicher voll oder gesperrt.')}
+    aend = neu; return true;
+  }
+  if(!db) return fehler(dbStatus==='lädt'?'Einen Moment, die Daten werden noch geladen.':'Speichern ist hier nicht möglich.');
+  try{ for(const o of liste){ await db.doc(art+'/'+o.id).set(o); aend[art][o.id]=o } }
+  catch(e){ return fehler('Speichern fehlgeschlagen: '+(e.message||e.code||e)) }
+  return true;
+}
+async function loescheZaehler(id){ if(await speichere('meters',[{id,del:true}])){S.m=null; zeichne()} }
+let laeuft = false;
+async function aktion(a,v){
+  if(laeuft) return;                                   // Doppeltipp abfangen
+  const F=S.form, m=meter();
+  if(a==='tab'){S.tab=+v;S.form=null}
+  else if(a==='waehle'){S.m=v;S.tab=1;S.ende=S.jahr=null}
+  else if(a==='wahl') return auswahl(v);
+  else if(a==='zoom'){S.zoom=v;S.ende=S.tage=null}
+  else if(a==='jahr'){ if(v==='0') S.jahr = S.jahr==='alle'?null:'alle'; else if(S.jahr!=='alle') S.jahr+=+v }
+  else if(a==='neu') S.form={art:'wert',d:lokal(new Date()),v:'',c:'',farbe:2,first:false};   // Datum = jetzt
+  else if(a==='edit'){const x=readings(m.id).find(x=>x.id===v); S.form={art:'wert',...x,c:x.c||'',farbe:x.farbe??2,first:!!x.first}}
+  else if(a==='zurueck') S.form=null;
+  else if(a==='farbe') F.farbe=+v;
+  else if(a==='zneu') S.form={art:'zaehler',id:'m'+Date.now(),name:'',unit:'kWh',waehrung:'€',preis:'',grund:'',info:'',vsf:50,tsf:50,faktor:1};
+  else if(a==='zedit') S.form={waehrung:'€',info:'',vsf:50,tsf:50,faktor:1,...m,art:'zaehler',preis:m.preis??'',grund:m.grund??''};
+  else if(a==='import') return datei('json');
+  else if(a==='speichern'){
+    const wert=num(F.v);
+    if(!isFinite(wert)){document.getElementById('fehler').textContent='Bitte den Stand als Zahl eingeben.';return}
+    laeuft=true;
+    const ok=await speichere('readings',[{id:F.id||'n'+Date.now(),m:m.id,d:F.d,v:wert,c:F.c,farbe:F.farbe,first:F.first}]);
+    laeuft=false; if(!ok) return; S.form=null; S.ende=S.jahr=null;
+  }
+  else if(a==='loeschen'){
+    if(!F.sicher){F.sicher=true}
+    else{laeuft=true; const ok=await speichere('readings',[{id:F.id,m:m.id,del:true}]); laeuft=false; if(!ok) return; S.form=null}
+  }
+  else if(a==='zspeichern'){
+    if(!F.name.trim()){document.getElementById('fehler').textContent='Bitte einen Namen eingeben.';return}
+    laeuft=true;
+    const {art,x1,x2,...rest}=F;
+    const ok=await speichere('meters',[{...rest,name:F.name.trim(),preis:num(F.preis)||null,grund:num(F.grund)||0,faktor:num(F.faktor)||1,vsf:+F.vsf,tsf:+F.tsf}]);
+    laeuft=false; if(!ok) return; S.m=F.id; S.form=null; S.tab=1;
+  }
+  zeichne();
+}
+
+/* ===== 8. Export, Import, Sicherung ===== */
+/* Datei anbieten: in der Claude-Seite über "downloads", sonst normaler Download */
+async function lade(name, text, typ){
+  if(!HANDY){ if(downloads) try{await downloads.save({filename:name,data:text})}catch(e){} return }
+  const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([text],{type:typ})); a.download=name;
+  document.body.append(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+}
+/* CSV mit Semikolon und Dezimalkomma = öffnet direkt in deutschem Excel */
+function exportCsv(liste){
+  const q = s => '"'+String(s??'').replace(/"/g,'""').replace(/^([=+\-@])/,"'$1")+'"';
+  const z = ['Zähler;Datum;Stand;Einheit;Verbrauch;Kommentar'];
+  liste.forEach(m=>reihe(m).reverse().forEach(x=>z.push(
+    [q(m.name),datum(x.d),String(x.v).replace('.',','),q(m.unit),String(Math.round(x.diff*100)/100).replace('.',','),q(x.c)].join(';'))));
+  lade((liste.length>1?'ecas-werte':liste[0].name.replace(/[^\wäöüÄÖÜß -]/g,''))+'.csv', '\ufeff'+z.join('\r\n'), 'text/csv');
+}
+const sicherung = () => lade('ecas-daten.json', JSON.stringify({meters:zusammen('meters'),readings:zusammen('readings')}), 'application/json');
+let dateiArt = 'json';
+function datei(art){ dateiArt=art; const f=document.getElementById('datei'); f.accept = art==='json'?'.json,application/json':'.csv,text/csv,text/plain'; f.value=''; f.click() }
+document.getElementById('datei').onchange = async e=>{
+  const f=e.target.files[0]; if(!f) return;
+  const text = await f.text();
+  if(dateiArt==='json'){
+    let d; try{d=JSON.parse(text)}catch(err){d=null}
+    if(!d || !Array.isArray(d.meters) || !Array.isArray(d.readings)) return meldung('Das ist keine ECAS-Datendatei.');
+    const uebernehmen = () => {
+      try{localStorage.setItem('ecas-basis',JSON.stringify(d)); localStorage.removeItem('ecas-aend')}
+      catch(err){return meldung('Speichern fehlgeschlagen.')}
+      basis=d; aend={readings:{},meters:{}}; S.m=null; S.tab=0; zeichne();
+      navigator.storage?.persist?.();               // Browser soll die Daten nicht wegräumen
+    };
+    return basis.readings.length || Object.keys(aend.readings).length
+      ? menue([['Vorhandene Daten ersetzen',uebernehmen],['Abbrechen',()=>{}]]) : uebernehmen();
+  }
+  /* CSV: je Zeile Datum (TT.MM.JJJJ [hh:mm] oder JJJJ-MM-TT) und Stand */
+  const m=meter(), da=new Set(readings(m.id).map(x=>x.d.slice(0,16))), neu=[];
+  for(const zeile of text.split(/\r?\n/)){
+    const sp = zeile.split(/[;\t]/).map(s=>s.replace(/^"|"$/g,'').trim());
+    const i = sp.findIndex(s=>/^(\d{1,2}\.\d{1,2}\.\d{4}|\d{4}-\d\d-\d\d)/.test(s)); if(i<0) continue;
+    if(i>0 && meters().some(x=>x.name===sp[0]) && sp[0]!==m.name) continue;   // Zeilen anderer Zähler
+    let d = sp[i]; const t = d.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})(?:\s+(\d\d:\d\d))?/);
+    if(t) d = `${t[3]}-${t[2].padStart(2,'0')}-${t[1].padStart(2,'0')}T${t[4]||'12:00'}:00`;
+    else d = d.length>10 ? d.replace(' ','T').slice(0,19) : d+'T12:00:00';
+    const v = num(sp[i+1]??''); if(!isFinite(v) || isNaN(zeit(d)) || da.has(d.slice(0,16))) continue;
+    da.add(d.slice(0,16)); neu.push({id:'n'+Date.now()+'-'+neu.length,m:m.id,d,v,c:'',farbe:2,first:false});
+  }
+  if(!neu.length) return meldung('Keine neuen Werte in der Datei gefunden.');
+  menue([[neu.length+' Werte zu „'+m.name+'“ hinzufügen',async()=>{if(await speichere('readings',neu)) zeichne()}],['Abbrechen',()=>{}]]);
+};
+
+/* ===== 9. Ereignisse und Start ===== */
+let druck=null, lang=false;
+const abbrechen = () => clearTimeout(druck);
+document.addEventListener('pointerdown',e=>{
+  lang=false; const b=e.target.closest('[data-lang]'); if(!b) return;
+  const y=e.clientY;
+  druck=setTimeout(()=>{lang=true; b.classList.add('sel-z'); zaehlerMenue(b.dataset.v)},500);
+  b.onpointermove = ev => {if(Math.abs(ev.clientY-y)>10) abbrechen()};
+});
+['pointerup','pointercancel'].forEach(n=>document.addEventListener(n,abbrechen));
+document.addEventListener('contextmenu',e=>{const b=e.target.closest('[data-lang]'); if(!b) return;
+  e.preventDefault(); abbrechen(); lang=true; zaehlerMenue(b.dataset.v)});
+document.addEventListener('click',e=>{
+  if(lang){lang=false; return}                       // Loslassen nach langem Drücken
+  const p=e.target.closest('[data-menue]');
+  if(p){const f=menuAktionen[p.dataset.menue]; zu(); f(); return}
+  if(e.target.id==='menue'){zu(); zeichne(); return}
+  const b=e.target.closest('[data-a]'); if(b) aktion(b.dataset.a,b.dataset.v);
+});
+document.addEventListener('input',e=>{
+  const k=e.target.dataset.w, F=S.form; if(!k||!F) return;
+  if(k==='tag'||k==='uhr'){ if(!e.target.value) return;
+    F.d = k==='tag' ? e.target.value+F.d.slice(10) : F.d.slice(0,11)+e.target.value+':00' }
+  else F[k] = e.target.type==='checkbox' ? e.target.checked : e.target.value;
+  pruefe();
+});
+addEventListener('resize',()=>{if(!S.form) zeichne()});   // Formular nicht neu aufbauen (Tastatur)
+window.claude?.hot?.snapshot?.(()=>S);
+const start = alt => { Object.assign(S, alt||{}); zeichne(); };
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data);
+if(HANDY){
+  if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
+}else (async()=>{
+  const c = window.claude;
+  if(c){ db = await c.use('db'); downloads = await c.use('downloads'); }
+  if(!db){dbStatus='fehlt'; if(!S.form) zeichne(); return}
+  dbStatus='ok';
+  for(const s of ['readings','meters'])
+    db.collection(s).onSnapshot(q=>{
+      aend[s]=Object.fromEntries(q.docs.map(d=>[d.data().id,d.data()]));
+      if(!S.form) zeichne();
+    });
+})();
+</script></body></html>
