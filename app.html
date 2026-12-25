@@ -172,6 +172,8 @@ function menge(r,m,a,b){
   return u*(m.preis||0) + (m.grund||0)*tage/365;
 }
 const einh = m => S.einheit==='k' ? (m.waehrung||'€') : m.unit;
+/* Verbrauch einer Ablesung in der gewählten Einheit; in € mit anteiligen Kosten/Jahr (wie in menge) */
+const wertIn = (x,m) => S.einheit==='k' ? x.diff*(m.preis||0) + (m.grund||0)*x.dt/TAG/365 : x.diff;
 
 /* ===== 4. Oberfläche ===== */
 const ICONS = ['<path d="M12 3 2 12h3v8h5v-6h4v6h5v-8h3z"/>',
@@ -212,13 +214,14 @@ function seiteZaehler(el){
 }
 /* --- Reiter 2: komplette Wertetabelle, neuester Wert oben --- */
 function seiteWerte(el,m){
-  const r = reihe(m), tage = r.length>1 ? (r[r.length-1].t-r[0].t)/TAG : 0, ges = r.length ? r[r.length-1].summe : 0;
-  el.innerHTML = statusZeile() + `<div class="bar">${selKnopf('m',voll(m))}</div>
+  const kopf = kopfWahl(m), e = esc(einh(m));          // Auswahl Zähler + Einheit (z. B. kWh oder €)
+  const r = reihe(m), tage = r.length>1 ? (r[r.length-1].t-r[0].t)/TAG : 0, ges = r.reduce((s,x)=>s+wertIn(x,m),0);
+  el.innerHTML = statusZeile() + kopf + `
     <div class="bar"><button class="btn" data-a="neu">Wert hinzufügen</button>${selKnopf('per',perText(),'schmal')}</div>`
    + r.slice().reverse().map(x=>`<button class="row c${x.farbe??2}" data-a="edit" data-v="${esc(x.id)}">
-      <span><span class="gross"><b>${zahl(x.v,3)}</b> <small>${esc(m.unit)}</small></span><br><span class="klein">${x.dt?`${x.diff<0?'':'+'}${zahl(x.diff,2)} ${esc(m.unit)} / ${dauer(x.dt)}`:'Erste Messung'}${x.c?' · '+esc(x.c):''}</span></span>
-      <span class="r">${datum(x.d)}<br>${x.dt>TAG/4?`${zahl(x.diff/(x.dt/TAG)*S.per,3)} ${esc(m.unit)} ${perText()}`:'&nbsp;'}</span></button>`).join('')
-   + `<div class="fuss">Gesamt: ${zahl(ges)} ${esc(m.unit)} (${zahl(tage?ges/tage*S.per:0,3)} ${esc(m.unit)} ${perText()})</div>`;
+      <span><span class="gross"><b>${zahl(x.v,3)}</b> <small>${esc(m.unit)}</small></span><br><span class="klein">${x.dt?`${x.diff<0?'':'+'}${zahl(wertIn(x,m),2)} ${e} / ${dauer(x.dt)}`:'Erste Messung'}${x.c?' · '+esc(x.c):''}</span></span>
+      <span class="r">${datum(x.d)}<br>${x.dt>TAG/4?`${zahl(wertIn(x,m)/(x.dt/TAG)*S.per,3)} ${e} ${perText()}`:'&nbsp;'}</span></button>`).join('')
+   + `<div class="fuss">Gesamt: ${zahl(ges)} ${e} (${zahl(tage?ges/tage*S.per:0,3)} ${e} ${perText()})</div>`;
 }
 
 /* --- Reiter 3: Trend (rote Kurve, grüne Messpunkte) --- */
@@ -436,32 +439,32 @@ function neuZaehler(el){
 }
 /* Werteliste nach Jahren, mit Stift (bearbeiten) und Papierkorb (löschen mit Rückfrage) */
 function neuWerte(el,m){
+  const kopf = kopfWahl(m), e = esc(einh(m));
   const r = reihe(m); let jahr = '';
   const zeilen = r.slice().reverse().map(x=>{
     const j = x.d.slice(0,4), kopf = j===jahr ? '' : `<h2>${jahr=j}</h2>`;
     return kopf + `<div class="zeileW c${x.farbe??2}">
       <div data-a="edit" data-v="${esc(x.id)}"><b>${zahlG(x.v,3)}</b> <span class="grau">${esc(m.unit)}</span>
         <div class="grau">${tagText(x.d)}${x.c?' · '+esc(x.c):''}</div></div>
-      <span class="chip">${x.dt?`${x.diff<0?'':'+'}${zahlG(x.diff,2)} ${esc(m.unit)}`:'Erste Messung'}</span>
+      <span class="chip">${x.dt?`${x.diff<0?'':'+'}${zahlG(wertIn(x,m),2)} ${e}`:'Erste Messung'}</span>
       <button class="sym" data-a="edit" data-v="${esc(x.id)}" aria-label="Bearbeiten">${STIFT}</button>
       <button class="sym" data-a="weg" data-v="${esc(x.id)}" aria-label="Löschen">${EIMER}</button></div>`;
   }).join('');
-  el.innerHTML = statusZeile() + `<div class="bar">${selKnopf('m',voll(m))}</div>
-    <div class="bar"><button class="btn" data-a="neu">+ Neuer Wert</button></div>` + zeilen
-   + `<div class="fuss">Gesamt: ${zahlG(r.length?r[r.length-1].summe:0)} ${esc(m.unit)}</div>`;
+  el.innerHTML = statusZeile() + kopf + `<div class="bar"><button class="btn" data-a="neu">+ Neuer Wert</button></div>` + zeilen
+   + `<div class="fuss">Gesamt: ${zahlG(r.reduce((s,x)=>s+wertIn(x,m),0))} ${e}</div>`;
 }
 /* Trend: Kennzahlen des letzten Jahres über derselben Kurve wie im alten Design */
 function neuTrend(el,m){
-  const r = reihe(m); let kpi = '';
+  const kopf = kopfWahl(m), r = reihe(m); let kpi = '';
   if(r.length>1){
     const letzt = r[r.length-1], j = new Date(letzt.t).getFullYear();
     const ab = Math.max(r[0].t, new Date(j,0,1).getTime()), tage = (letzt.t-ab)/TAG, u = stand(r,letzt.t)-stand(r,ab);
     if(tage>0){
-      kpi = `<div class="kpi"><div><span>Ø pro Tag ${j}</span><b>${zahlG(u/tage,1)} ${esc(m.unit)}</b></div>`
+      kpi = `<div class="kpi"><div><span>Ø pro Tag ${j}</span><b>${zahlG(menge(r,m,ab,letzt.t)/tage,S.einheit==='k'?2:1)} ${esc(einh(m))}</b></div>`
        + (m.preis && m.unit!==(m.waehrung||'€') ? `<div><span>Kosten ${j} ca.</span><b>${zahlG(u*m.preis+(m.grund||0)*tage/365)} ${esc(m.waehrung||'€')}</b></div>` : '') + '</div>';
     }
   }
-  el.innerHTML = kopfWahl(m) + `<div class="bar">${[['Jahr','J'],['Monat','M'],['Woche','W']].map(([t,v])=>
+  el.innerHTML = kopf + `<div class="bar">${[['Jahr','J'],['Monat','M'],['Woche','W']].map(([t,v])=>
      `<button class="btn" data-a="zoom" data-v="${v}" aria-pressed="${S.zoom===v}">${t}</button>`).join('')}${selKnopf('per',perText(),'schmal')}</div>${kpi}<canvas id="c" class="trend"></canvas>`;
   const c = document.getElementById('c');
   c.style.height = Math.max(300, el.clientHeight - c.offsetTop + el.offsetTop - 2)+'px';

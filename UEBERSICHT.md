@@ -23,6 +23,7 @@
 | Löschen direkt in der Liste (mit Rückfrage) | `neuWerte`, Aktion `weg` |
 | Jahr in der Statistik per Wischen | 9. Ereignisse |
 | Grün hinterlegte Messwerte in der Statistik-Tabelle (altes Design) | CSS `.alt td.w` |
+| Umschalten kWh / € (Werte, Trend, Statistik) | `kopfWahl`, `auswahl`, `wertIn` |
 | Zählerliste (altes Design) | `seiteZaehler` |
 | Werteliste (altes Design) | `seiteWerte` |
 | Trend (Kurve, Punkte) | `seiteTrend`, `trend` |

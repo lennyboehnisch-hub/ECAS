@@ -92,6 +92,12 @@ with sync_playwright() as p:
         return g.screenshot(clip={'x':0,'y':k['y'],'width':36,'height':k['height']-60})
     a0=achse(); wische(80,500,330,500); wische(80,500,330,500); zwei([(160,500),(240,500)],[(100,500),(300,500)])
     assert achse()==a0, 'Y-Skala hat sich geändert'; print('Y-Skala fest: ok')
+    # Werteliste: kWh <-> € umschalten (letzter Zähler der Auswahl = Wärmepumpe)
+    g.click('[data-a=tab][data-v="1"]'); g.click('[data-v=m]'); g.locator('[data-menue]').last.click()
+    g.click('[data-v=einheit]'); foto(25); g.locator('[data-menue]').last.click()
+    assert '€' in g.locator('.fuss').inner_text() and '€' in g.locator('.row').first.inner_text(); foto(26)
+    g.click('[data-v=einheit]'); g.locator('[data-menue]').first.click(); assert '€' not in g.locator('.fuss').inner_text()
+    print('kWh/€ in der Werteliste: ok')
     g.click('[data-a=tab][data-v="3"]'); foto(23); assert g.locator('.schnitt').count()==1
     g.click('[data-v=m]'); g.locator('[data-menue]').last.click(); foto(24); print(g.locator('.schnitt').inner_text().replace(chr(10),' | '))
     g.wait_for_timeout(1500)
