@@ -26,6 +26,7 @@
 | Zählerliste (altes Design) | `seiteZaehler` |
 | Werteliste (altes Design) | `seiteWerte` |
 | Trend (Kurve, Punkte, Wischen, Zoomen) | `seiteTrend`, `trend` |
+| Eingestellte Skala der Grafik bleibt gespeichert | 2. Zustand (`merkeGraph`, Schlüssel `ecas-graph`) |
 | Statistik Tabelle/Balken (altes Design) | `seiteStats` |
 | Auswahllisten, Menü bei langem Drücken | 5. Menüs |
 | Grüne Standard-Farbmarkierung aller Werte (Schwarz weiter wählbar) | 1. Daten (`markiert`) |

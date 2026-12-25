@@ -120,6 +120,10 @@ const readings = mid => zusammen('readings').map(markiert).filter(x=>x.m===mid).
 /* ===== 2. Zustand der Oberfläche ===== */
 let S = {tab:0, m:lies('ecas-m',null), per:1, einheit:'u', zoom:'J', ende:null, jahr:null, ansicht:'T', form:null,
          design:lies('ecas-design','neu')};        // 'neu' oder 'alt', wählbar in den Einstellungen
+/* Einstellung der Grafik (Zeitspanne, Ausschnitt, "je Tag/Woche …") bleibt auf dem Gerät gespeichert;
+   sie ändert sich nur durch die Knöpfe, die Auswahl, Zoomen oder Wischen */
+Object.assign(S, lies('ecas-graph',{}));
+const merkeGraph = () => {try{localStorage.setItem('ecas-graph',JSON.stringify({zoom:S.zoom,tage:S.tage,ende:S.ende,per:S.per}))}catch(e){}};
 const PER = {'/ Std.':1/24,'/ Tag':1,'/ Woche':7,'/ Monat':30.4375,'/ Jahr':365.25};
 const TAG = 864e5, MON = ['Jan.','Feb.','März','Apr.','Mai','Juni','Juli','Aug.','Sept.','Okt.','Nov.','Dez.'];
 const meter = () => meters().find(m=>m.id===S.m) || meters()[0];
@@ -175,6 +179,7 @@ const NAMEN = ['Zähler','Werte','Trend','Statistik'];
 function zeichne(){
   const main = document.getElementById('main'), nav = document.getElementById('nav'), m = meter();
   S.m = m ? m.id : null; try{localStorage.setItem('ecas-m',JSON.stringify(S.m))}catch(e){}
+  merkeGraph();
   nav.hidden = !!S.form; nav.style.display = S.form?'none':'';
   nav.innerHTML = NAMEN.map((n,i)=>`<button data-a="tab" data-v="${i}" aria-selected="${S.tab===i}" aria-label="${n}"><svg viewBox="0 0 24 24" fill="currentColor">${ICONS[i]}</svg>${S.tab===i||S.design!=='alt'?n:''}</button>`).join('');
   document.body.className = S.design==='alt' ? 'alt' : 'neu';
@@ -297,12 +302,13 @@ function trend(m){
   const finger = new Map(); let start=null;
   const merke = () => {const p=[...finger.values()]; start={x:p[0], abst:p[1]!==undefined?Math.abs(p[1]-p[0]):0, ende, tage}};
   c.onpointerdown = e=>{c.setPointerCapture(e.pointerId); finger.set(e.pointerId,e.clientX); merke()};
-  c.onpointerup = c.onpointercancel = e=>{finger.delete(e.pointerId); if(finger.size) merke()};
+  c.onpointerup = c.onpointercancel = e=>{finger.delete(e.pointerId); if(finger.size) merke(); else merkeGraph()};
   c.onpointermove = e=>{
     if(!finger.has(e.pointerId)) return;
     finger.set(e.pointerId,e.clientX); const p=[...finger.values()];
     if(p.length>1 && start.abst) S.tage = Math.min(6000,Math.max(14, start.tage*start.abst/Math.max(20,Math.abs(p[1]-p[0]))));
     else if(p.length===1) S.ende = Math.max(pts[0].t+spanne/4, Math.min(pts[pts.length-1].t, start.ende-(p[0]-start.x)/(w-L)*spanne));
+    if(S.ende>=pts[pts.length-1].t) S.ende=null;
     const h = [c.onpointerdown,c.onpointerup,c.onpointermove];   // beim Neuzeichnen Gesten behalten
     trend(m); [c.onpointerdown,c.onpointerup,c.onpointermove]=h; c.onpointercancel=h[1];
   };

@@ -67,6 +67,13 @@ with sync_playwright() as p:
     g.click('[data-a=tab][data-v="1"]'); g.click('[data-a=neu]')
     assert g.locator('[data-a=farbe][data-v="4"]').get_attribute('aria-pressed')=='true'
     g.click('[data-a=zurueck]'); print('Altes Design Wischen + Grün voreingestellt: ok')
+    # Skala der Grafik: nach Zählerwechsel und Neustart unverändert
+    stand_graph = lambda: g.evaluate("JSON.parse(localStorage.getItem('ecas-graph'))")
+    g.click('[data-a=tab][data-v="2"]'); g.click('[data-a=zoom][data-v=M]')
+    wische(100,500,300,500); vor = stand_graph(); assert vor['zoom']=='M' and vor['ende'], vor
+    g.reload(); g.click('[data-a=tab][data-v="2"]'); assert stand_graph()==vor, stand_graph()
+    g.click('[data-v=m]'); g.locator('[data-menue]').first.click(); assert stand_graph()['zoom']=='M'
+    g.click('[data-a=zoom][data-v=J]'); print('Skala bleibt: ok')
     g.wait_for_timeout(1500)
     H.func.do_GET = lambda self: self.send_error(404)
     g.reload(); print('Bei 404:', g.locator('.row').count(), 'Zähler')

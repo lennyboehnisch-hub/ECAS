@@ -1,5 +1,5 @@
 // Offline-Betrieb der Handy-App (wird von baue_app.py erzeugt)
-const CACHE = 'ecas-4e0de97a';
+const CACHE = 'ecas-a15a422d';
 const DATEIEN = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => e.waitUntil(
   caches.open(CACHE).then(c => c.addAll(DATEIEN)).then(() => self.skipWaiting())));
