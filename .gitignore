@@ -1,0 +1,6 @@
+# Persoenliche Daten bleiben draussen
+*.db
+*.xlsx
+*.csv
+index.html
+__pycache__/
