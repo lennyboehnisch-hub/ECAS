@@ -40,6 +40,8 @@ thead th{border-bottom:2px solid #fff}td.w{color:#9e9e9e}tfoot td{border-top:2px
 .alt tbody td,.alt tfoot td{padding-top:6px;padding-bottom:6px;border-bottom:1px solid #444}
 /* pan-y: senkrechtes Wischen scrollt auch auf der Grafik, waagerecht und zwei Finger gehören der App */
 canvas{display:block;width:100%;touch-action:pan-y}
+/* Trend: alle Gesten gehören der App, sonst bricht der Browser das Zoomen mittendrin ab */
+canvas.trend{touch-action:none}
 .form{padding:6px 8px;display:flex;flex-direction:column;gap:12px}
 .titel{background:#808080;text-align:center;font-weight:700;font-size:20px;padding:6px;margin:4px 4px 0}
 .form input[type=text],.form input[type=date],.form input[type=time],textarea{width:100%;background:none;color:#fff;border:0;border-bottom:1px solid #999;font:inherit;font-size:20px;padding:6px 4px;border-radius:0;outline:none;min-height:40px}
@@ -91,6 +93,9 @@ input[type=range]{width:100%;accent-color:var(--gelb)}
 .monat .w{color:#1f1;text-align:right}.monat .plus{color:#ff5a4a;text-align:right}.monat .minus{color:#38c850;text-align:right}
 .neu .titel{background:none;text-align:left;font-size:22px;padding:10px 8px 0}
 .neu .form input[data-w=v]{color:#1f1;font-size:30px;font-weight:700}
+.schnitt{margin-top:14px}
+.neu .schnitt{width:calc(100% - 28px);margin:0 14px 12px}.neu .schnitt td{padding:5px 2px;border-bottom:1px solid #222}.neu .schnitt td.w{color:#1f1}
+.neu .schnitt .plus{color:#ff5a4a}.neu .schnitt .minus{color:#38c850}
 </style></head><body>
 <div id="app"><main id="main"></main><nav id="nav"></nav></div>
 <div id="menue" hidden></div>
@@ -222,7 +227,7 @@ function seiteWerte(el,m){
 const ZOOM = {J:800, M:80, W:21};          // sichtbare Tage je Knopf
 function seiteTrend(el,m){
   el.innerHTML = kopfWahl(m) + `<div class="bar">${[['Jahr','J'],['Monat','M'],['Woche','W']].map(([t,v])=>
-     `<button class="btn" data-a="zoom" data-v="${v}">${t}</button>`).join('')}${selKnopf('per',perText(),'schmal')}</div><canvas id="c"></canvas>`;
+     `<button class="btn" data-a="zoom" data-v="${v}">${t}</button>`).join('')}${selKnopf('per',perText(),'schmal')}</div><canvas id="c" class="trend"></canvas>`;
   const c = document.getElementById('c');
   c.style.height = Math.max(300, el.clientHeight - c.offsetTop + el.offsetTop - 2)+'px';
   trend(m);
@@ -257,9 +262,11 @@ function trend(m){
   let lo = Math.min(...werte), hi = Math.max(...werte);
   const s = schritt((hi-lo)*1.15, 18);
   lo = Math.max(lo<0?-1e12:0, Math.floor(lo/s)*s - (lo>s?s:0)); hi = Math.ceil(hi/s)*s + s;
+  let st_=s;
+  if(S.skala){({lo,hi}=S.skala); st_=schritt(hi-lo,18)}   // während einer Geste nicht springen
   const L=40, T=40, U=h-46, X=t=>L+(t-anf)/spanne*(w-L), Y=v=>U-(v-lo)/(hi-lo)*(U-T);
   g.lineWidth=1; g.strokeStyle='#333'; g.fillStyle='#fff'; g.textAlign='right';
-  for(let v=lo;v<=hi+s/2;v+=s){
+  for(let v=lo;v<=hi+st_/2;v+=st_){
     g.beginPath();g.moveTo(L,Y(v));g.lineTo(w,Y(v));g.stroke();
     g.fillText(zahl(v,3),L-8,Y(v)+5);
   }
@@ -298,20 +305,72 @@ function trend(m){
   g.stroke();
   g.fillStyle='#1f1'; sicht.forEach(p=>{g.beginPath();g.arc(X(p.t),Y(p.v),2.6,0,7);g.fill()});
   g.restore();
-  /* Wischen verschiebt, zwei Finger zoomen */
-  const finger = new Map(); let start=null;
-  const merke = () => {const p=[...finger.values()]; start={x:p[0], abst:p[1]!==undefined?Math.abs(p[1]-p[0]):0, ende, tage}};
-  c.onpointerdown = e=>{c.setPointerCapture(e.pointerId); finger.set(e.pointerId,e.clientX); merke()};
-  c.onpointerup = c.onpointercancel = e=>{finger.delete(e.pointerId); if(finger.size) merke(); else merkeGraph()};
+  /* Werte dieser Zeichnung für die Gesten merken (immer die aktuellen, nie die vom ersten Zeichnen) */
+  c.ansicht = {m, pts, anf, ende, spanne, L, breite:w-L, lo, hi};
+  if(!c.gesten) gesten(c);
+}
+/* Ein Finger verschiebt. Zwei Finger zoomen um die Stelle zwischen den Fingern, in jeder Richtung. */
+function gesten(c){
+  c.gesten = true;
+  const finger = new Map(); let start=null, bild=0;
+  const lage = () => {
+    const p=[...finger.values()], links=c.getBoundingClientRect().left;
+    return p.length>1 ? {x:(p[0].x+p[1].x)/2-links, abst:Math.max(30,Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y)), n:2}
+                      : {x:p[0].x-links, abst:0, n:1};
+  };
+  /* Ausgangslage neu festhalten, sobald ein Finger dazukommt oder wegfällt: so springt nichts */
+  const merke = () => {
+    const a=c.ansicht, l=lage();
+    start = {...l, spanne:a.spanne, ende:a.ende, zeit:a.anf+(l.x-a.L)/a.breite*a.spanne};
+  };
+  const zeichneNeu = () => {bild=0; trend(c.ansicht.m)};
+  c.onpointerdown = e=>{
+    c.setPointerCapture(e.pointerId); finger.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    S.skala = {lo:c.ansicht.lo, hi:c.ansicht.hi};          // Höhe der Skala bleibt, solange Finger aufliegen
+    merke();
+  };
   c.onpointermove = e=>{
     if(!finger.has(e.pointerId)) return;
-    finger.set(e.pointerId,e.clientX); const p=[...finger.values()];
-    if(p.length>1 && start.abst) S.tage = Math.min(6000,Math.max(14, start.tage*start.abst/Math.max(20,Math.abs(p[1]-p[0]))));
-    else if(p.length===1) S.ende = Math.max(pts[0].t+spanne/4, Math.min(pts[pts.length-1].t, start.ende-(p[0]-start.x)/(w-L)*spanne));
-    if(S.ende>=pts[pts.length-1].t) S.ende=null;
-    const h = [c.onpointerdown,c.onpointerup,c.onpointermove];   // beim Neuzeichnen Gesten behalten
-    trend(m); [c.onpointerdown,c.onpointerup,c.onpointermove]=h; c.onpointercancel=h[1];
+    finger.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    const a=c.ansicht, l=lage(), erst=a.pts[0].t, letzt=a.pts[a.pts.length-1].t;
+    let spanne=start.spanne;
+    if(l.n===2){
+      S.tage = Math.min(6000, Math.max(14, start.spanne/TAG*start.abst/l.abst));   // sichtbare Tage
+      spanne = S.tage*TAG;
+    }
+    /* der Zeitpunkt, der beim Start unter den Fingern lag, bleibt unter den Fingern */
+    const ende = start.zeit + (1-(l.x-a.L)/a.breite)*spanne;
+    const neu = Math.max(erst+spanne/4, Math.min(letzt, ende));
+    S.ende = neu>=letzt ? null : neu;                       // ganz rechts = beim neuesten Wert bleiben
+    if(!bild) bild=requestAnimationFrame(zeichneNeu);       // höchstens einmal je Bildschirmbild zeichnen
   };
+  c.onpointerup = c.onpointercancel = e=>{
+    if(!finger.delete(e.pointerId)) return;
+    if(finger.size) return merke();
+    cancelAnimationFrame(bild); bild=0;
+    S.skala=null; trend(c.ansicht.m); merkeGraph();         // losgelassen: Skala anpassen und speichern
+  };
+}
+/* Jahresdurchschnitt: Verbrauch geteilt durch die Zeit, für die es im Jahr Ablesungen gibt.
+   So lässt sich auch ein noch laufendes Jahr fair mit dem Vorjahr vergleichen. */
+function jahresschnitt(r,m,j){
+  if(r.length<2) return null;
+  const a=Math.max(r[0].t, new Date(j,0,1).getTime()), b=Math.min(r[r.length-1].t, new Date(j+1,0,1).getTime());
+  const tage=(b-a)/TAG; if(tage<1) return null;
+  const tag=menge(r,m,a,b)/tage;
+  return {tag, monat:tag*30.4375};
+}
+function schnittTabelle(r,m,j){
+  const nun=jahresschnitt(r,m,j), vor=jahresschnitt(r,m,j-1); if(!nun) return '';
+  const e=esc(einh(m));
+  const zeile=(titel,k)=>{
+    const d = vor && vor[k] ? (nun[k]/vor[k]-1)*100 : null;
+    const farbe = d===null ? '' : (d>0)!==!!m.produktion ? 'plus' : 'minus';
+    return `<tr><td>${titel}</td><td class="w">${zahl(nun[k],1,true)} ${e}</td><td class="w">${vor?zahl(vor[k],1,true)+' '+e:'–'}</td>
+      <td class="${farbe}">${d===null?'–':(d>0?'+':'')+zahl(d)+'%'}</td></tr>`;
+  };
+  return `<table class="schnitt"><thead><tr><th>Jahresschnitt</th><th>${j}</th><th>${j-1}</th><th>Änderung</th></tr></thead>
+    <tbody>${zeile('Ø pro Tag','tag')}${zeile('Ø pro Monat','monat')}</tbody></table>`;
 }
 /* --- Reiter 4: Statistik als Tabelle oder Balken --- */
 function seiteStats(el,m){
@@ -333,9 +392,9 @@ function seiteStats(el,m){
   if(S.ansicht==='T'){
     el.innerHTML = kopf + `<table><thead><tr><th>${alle?'Jahr':'Monat'}</th><th>${m.produktion?'Produktion':'Verbrauch'}</th><th>Letztes Jahr</th><th colspan="2">Änderung</th></tr></thead>
      <tbody>${zeilen.map(z=>`<tr><td>${z.n}</td>${w_(z.v)}${w_(z.alt)}${diff(z.v,z.alt)}</tr>`).join('')}</tbody>
-     <tfoot><tr><td>Gesamt</td>${w_(sv)}${w_(sa)}${diff(sv,sa)}</tr></tfoot></table>${alle?'':'<p class="hinweis">← wischen: anderes Jahr →</p>'}`;
+     <tfoot><tr><td>Gesamt</td>${w_(sv)}${w_(sa)}${diff(sv,sa)}</tr></tfoot></table>${alle?'':schnittTabelle(r,m,S.jahr)+'<p class="hinweis">← wischen: anderes Jahr →</p>'}`;
   } else {
-    el.innerHTML = kopf + '<canvas id="c" style="height:380px"></canvas><p class="hinweis">Rot: gewählter Zeitraum · Grau: Vorjahr</p>';
+    el.innerHTML = kopf + '<canvas id="c" style="height:380px"></canvas><p class="hinweis">Rot: gewählter Zeitraum · Grau: Vorjahr</p>' + (alle?'':schnittTabelle(r,m,S.jahr));
     const {g,w,h} = leinwand(), max = Math.max(1e-9,...zeilen.flatMap(z=>[z.v,z.alt])), s = schritt(max,8), top = Math.ceil(max/s)*s;
     const L=46,T=24,U=h-26,Y=v=>U-v/top*(U-T),bw=(w-L)/zeilen.length;
     g.strokeStyle='#333'; g.fillStyle='#fff'; g.textAlign='right';
@@ -407,7 +466,7 @@ function neuTrend(el,m){
     }
   }
   el.innerHTML = kopfWahl(m) + `<div class="bar">${[['Jahr','J'],['Monat','M'],['Woche','W']].map(([t,v])=>
-     `<button class="btn" data-a="zoom" data-v="${v}" aria-pressed="${S.zoom===v}">${t}</button>`).join('')}${selKnopf('per',perText(),'schmal')}</div>${kpi}<canvas id="c"></canvas>`;
+     `<button class="btn" data-a="zoom" data-v="${v}" aria-pressed="${S.zoom===v}">${t}</button>`).join('')}${selKnopf('per',perText(),'schmal')}</div>${kpi}<canvas id="c" class="trend"></canvas>`;
   const c = document.getElementById('c');
   c.style.height = Math.max(300, el.clientHeight - c.offsetTop + el.offsetTop - 2)+'px';
   trend(m);
@@ -429,6 +488,7 @@ function neuStats(el,m){
   el.innerHTML = kopf + `<div class="jahr">${alle?'Alle Jahre':S.jahr}<span class="grau">${alle?'&nbsp;':'← wischen: anderes Jahr →'}</span></div>
     <div class="kpi"><div><span>${m.produktion?'Produktion':'Verbrauch'}</span><b>${zahlG(sv)} ${e}</b></div>
     ${alle?'':`<div><span>zum Vorjahr</span><b class="${farbe(sv-sa)}">${proz(sv,sa,1)||'–'}</b></div>`}</div>`
+   + (alle?'':schnittTabelle(r,m,S.jahr))
    + zeilen.map(z=>`<div class="monat"><span>${z.n}</span><span><i style="width:${Math.max(0,z.v)/max*100}%"></i><u style="width:${Math.max(0,z.alt)/max*100}%"></u></span>
        <span class="w">${zahlG(z.v)}</span><span class="${farbe(z.v-z.alt)}">${proz(z.v,z.alt)}</span></div>`).join('')
    + `<p class="hinweis">${alle?'Rot: Jahr · Grau: Vorjahr':`Rot: ${S.jahr} · Grau: ${S.jahr-1}`}</p>

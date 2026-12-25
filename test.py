@@ -74,6 +74,19 @@ with sync_playwright() as p:
     g.reload(); g.click('[data-a=tab][data-v="2"]'); assert stand_graph()==vor, stand_graph()
     g.click('[data-v=m]'); g.locator('[data-menue]').first.click(); assert stand_graph()['zoom']=='M'
     g.click('[data-a=zoom][data-v=J]'); print('Skala bleibt: ok')
+    # zweites Wischen wirkt weiter; Zoomen in beide Richtungen
+    def zwei(von,nach):
+        def send(typ,pts): cdp.send('Input.dispatchTouchEvent',{'type':typ,'touchPoints':[{'x':x,'y':y,'id':i} for i,(x,y) in enumerate(pts)]}); g.wait_for_timeout(30)
+        send('touchStart',von)
+        for k in range(1,7): send('touchMove',[(a+(x-a)*k/6,q+(y-q)*k/6) for (a,q),(x,y) in zip(von,nach)])
+        send('touchEnd',[]); g.wait_for_timeout(300)
+    wische(80,500,250,500); e1=stand_graph()['ende']; wische(80,500,250,500); assert stand_graph()['ende']<e1, 'zweites Wischen wirkt nicht'
+    zwei([(100,500),(300,500)],[(160,500),(240,500)]); weit=stand_graph()['tage']
+    zwei([(160,500),(240,500)],[(100,500),(300,500)]); nah=stand_graph()['tage']; assert nah<weit
+    zwei([(196,400),(200,600)],[(196,470),(200,530)]); assert stand_graph()['tage']>nah, 'senkrechtes Zoomen'
+    foto(22); print('Wischen und Zoomen: ok')
+    g.click('[data-a=tab][data-v="3"]'); foto(23); assert g.locator('.schnitt').count()==1
+    g.click('[data-v=m]'); g.locator('[data-menue]').last.click(); foto(24); print(g.locator('.schnitt').inner_text().replace(chr(10),' | '))
     g.wait_for_timeout(1500)
     H.func.do_GET = lambda self: self.send_error(404)
     g.reload(); print('Bei 404:', g.locator('.row').count(), 'Zähler')

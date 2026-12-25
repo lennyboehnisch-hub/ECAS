@@ -25,7 +25,9 @@
 | Grün hinterlegte Messwerte in der Statistik-Tabelle (altes Design) | CSS `.alt td.w` |
 | Zählerliste (altes Design) | `seiteZaehler` |
 | Werteliste (altes Design) | `seiteWerte` |
-| Trend (Kurve, Punkte, Wischen, Zoomen) | `seiteTrend`, `trend` |
+| Trend (Kurve, Punkte) | `seiteTrend`, `trend` |
+| Wischen und Zwei-Finger-Zoom im Trend | `gesten` |
+| Jahresdurchschnitt mit Vorjahresvergleich (Statistik) | `jahresschnitt`, `schnittTabelle` |
 | Eingestellte Skala der Grafik bleibt gespeichert | 2. Zustand (`merkeGraph`, Schlüssel `ecas-graph`) |
 | Statistik Tabelle/Balken (altes Design) | `seiteStats` |
 | Auswahllisten, Menü bei langem Drücken | 5. Menüs |
