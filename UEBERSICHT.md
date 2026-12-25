@@ -22,7 +22,7 @@
 | Neues Design (Standard) | CSS `body.neu`; 4b: `neuZaehler`, `neuWerte`, `neuTrend`, `neuStats` |
 | Löschen direkt in der Liste (mit Rückfrage) | `neuWerte`, Aktion `weg` |
 | Statistik: Wischen hoch/runter = monatsweise, seitlich = Jahr (ersetzt − und +) | 9. Ereignisse, `fenster` |
-| Grün hinterlegte Messwerte in der Statistik-Tabelle (altes Design) | CSS `.alt td.w` |
+| Grün hinterlegte Werte nur im Jahresschnitt, Monatstabelle ohne Grün (altes Design) | CSS `.alt .schnitt td.w` |
 | Umschalten kWh / € (Werte, Trend, Statistik) | `kopfWahl`, `auswahl`, `wertIn` |
 | Zählerliste (altes Design) | `seiteZaehler` |
 | Werteliste (altes Design) | `seiteWerte` |
