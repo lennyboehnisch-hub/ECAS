@@ -85,6 +85,13 @@ with sync_playwright() as p:
     zwei([(160,500),(240,500)],[(100,500),(300,500)]); nah=stand_graph()['tage']; assert nah<weit
     zwei([(196,400),(200,600)],[(196,470),(200,530)]); assert stand_graph()['tage']>nah, 'senkrechtes Zoomen'
     foto(22); print('Wischen und Zoomen: ok')
+    # Y-Achse (linker Rand der Grafik) bleibt beim Wischen und Zoomen pixelgleich
+    g.click('[data-a=zoom][data-v=M]')
+    def achse():
+        g.wait_for_timeout(300); k=g.locator('#c').bounding_box()
+        return g.screenshot(clip={'x':0,'y':k['y'],'width':36,'height':k['height']-60})
+    a0=achse(); wische(80,500,330,500); wische(80,500,330,500); zwei([(160,500),(240,500)],[(100,500),(300,500)])
+    assert achse()==a0, 'Y-Skala hat sich geändert'; print('Y-Skala fest: ok')
     g.click('[data-a=tab][data-v="3"]'); foto(23); assert g.locator('.schnitt').count()==1
     g.click('[data-v=m]'); g.locator('[data-menue]').last.click(); foto(24); print(g.locator('.schnitt').inner_text().replace(chr(10),' | '))
     g.wait_for_timeout(1500)

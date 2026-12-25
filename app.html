@@ -256,15 +256,14 @@ function trend(m){
   let kurve = glatt(pts,(m.vsf??50)/250);
   kurve = glatt(kurve,(m.tsf??50)/300);
   const sicht = pts.filter(p=>p.t>=anf&&p.t<=ende);
-  const werte = sicht.length ? sicht.map(p=>p.v) : [0,1];
+  /* Y-Skala aus ALLEN Werten des Zählers, nicht nur den sichtbaren: so bleibt sie beim Wischen und Zoomen stehen */
+  const werte = pts.map(p=>p.v);
   let lo = Math.min(...werte), hi = Math.max(...werte);
   const s = schritt((hi-lo)*1.15, 18);
   lo = Math.max(lo<0?-1e12:0, Math.floor(lo/s)*s - (lo>s?s:0)); hi = Math.ceil(hi/s)*s + s;
-  let st_=s;
-  if(S.skala){({lo,hi}=S.skala); st_=schritt(hi-lo,18)}   // während einer Geste nicht springen
   const L=40, T=40, U=h-46, X=t=>L+(t-anf)/spanne*(w-L), Y=v=>U-(v-lo)/(hi-lo)*(U-T);
   g.lineWidth=1; g.strokeStyle='#333'; g.fillStyle='#fff'; g.textAlign='right';
-  for(let v=lo;v<=hi+st_/2;v+=st_){
+  for(let v=lo;v<=hi+s/2;v+=s){
     g.beginPath();g.moveTo(L,Y(v));g.lineTo(w,Y(v));g.stroke();
     g.fillText(zahl(v,3),L-8,Y(v)+5);
   }
@@ -304,7 +303,7 @@ function trend(m){
   g.fillStyle='#1f1'; sicht.forEach(p=>{g.beginPath();g.arc(X(p.t),Y(p.v),2.6,0,7);g.fill()});
   g.restore();
   /* Werte dieser Zeichnung für die Gesten merken (immer die aktuellen, nie die vom ersten Zeichnen) */
-  c.ansicht = {m, pts, anf, ende, spanne, L, breite:w-L, lo, hi};
+  c.ansicht = {m, pts, anf, ende, spanne, L, breite:w-L};
   if(!c.gesten) gesten(c);
 }
 /* Ein Finger verschiebt. Zwei Finger zoomen um die Stelle zwischen den Fingern, in jeder Richtung. */
@@ -324,7 +323,6 @@ function gesten(c){
   const zeichneNeu = () => {bild=0; trend(c.ansicht.m)};
   c.onpointerdown = e=>{
     c.setPointerCapture(e.pointerId); finger.set(e.pointerId,{x:e.clientX,y:e.clientY});
-    S.skala = {lo:c.ansicht.lo, hi:c.ansicht.hi};          // Höhe der Skala bleibt, solange Finger aufliegen
     merke();
   };
   c.onpointermove = e=>{
@@ -346,7 +344,7 @@ function gesten(c){
     if(!finger.delete(e.pointerId)) return;
     if(finger.size) return merke();
     cancelAnimationFrame(bild); bild=0;
-    S.skala=null; trend(c.ansicht.m); merkeGraph();         // losgelassen: Skala anpassen und speichern
+    trend(c.ansicht.m); merkeGraph();                       // letzten Stand zeichnen und speichern
   };
 }
 /* Jahresdurchschnitt: Verbrauch geteilt durch die Zeit, für die es im Jahr Ablesungen gibt.

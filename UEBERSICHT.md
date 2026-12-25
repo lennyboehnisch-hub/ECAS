@@ -27,6 +27,7 @@
 | Werteliste (altes Design) | `seiteWerte` |
 | Trend (Kurve, Punkte) | `seiteTrend`, `trend` |
 | Wischen und Zwei-Finger-Zoom im Trend | `gesten` |
+| Feste Y-Skala (aus allen Werten, ändert sich nicht beim Wischen/Zoomen) | `trend` |
 | Jahresdurchschnitt mit Vorjahresvergleich (Statistik) | `jahresschnitt`, `schnittTabelle` |
 | Eingestellte Skala der Grafik bleibt gespeichert | 2. Zustand (`merkeGraph`, Schlüssel `ecas-graph`) |
 | Statistik Tabelle/Balken (altes Design) | `seiteStats` |
