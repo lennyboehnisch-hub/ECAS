@@ -22,6 +22,7 @@
 | Neues Design (Standard) | CSS `body.neu`; 4b: `neuZaehler`, `neuWerte`, `neuTrend`, `neuStats` |
 | Löschen direkt in der Liste (mit Rückfrage) | `neuWerte`, Aktion `weg` |
 | Jahr in der Statistik per Wischen | 9. Ereignisse |
+| Grüner Hintergrund der Statistik-Tabelle (altes Design) | CSS `.alt tbody td` |
 | Zählerliste (altes Design) | `seiteZaehler` |
 | Werteliste (altes Design) | `seiteWerte` |
 | Trend (Kurve, Punkte, Wischen, Zoomen) | `seiteTrend`, `trend` |

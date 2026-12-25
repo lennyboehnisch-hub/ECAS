@@ -60,6 +60,13 @@ with sync_playwright() as p:
     wische(320,500,80,505); assert int(jahr())==j; wische(320,500,80,505); assert int(jahr())==j, 'über letztes Jahr hinaus'
     print('Jahr wischen: ok')
     g.click('[data-a=tab][data-v="0"]'); g.click('[data-a=einst]'); foto(15); g.click('[data-a=design][data-v=alt]'); g.click('[data-a=zurueck]'); assert g.locator('.karte').count()==0
+    # altes Design: Wischen direkt auf der Tabelle, neuer Wert ist auf Grün voreingestellt
+    g.click('[data-a=tab][data-v="3"]'); foto(21); monat1 = lambda: g.locator('tbody td').first.inner_text()
+    vorher = monat1(); wische(80,330,320,335); assert monat1()!=vorher, 'altes Design: Wischen wirkt nicht'
+    wische(320,330,80,335); assert monat1()==vorher
+    g.click('[data-a=tab][data-v="1"]'); g.click('[data-a=neu]')
+    assert g.locator('[data-a=farbe][data-v="4"]').get_attribute('aria-pressed')=='true'
+    g.click('[data-a=zurueck]'); print('Altes Design Wischen + Grün voreingestellt: ok')
     g.wait_for_timeout(1500)
     H.func.do_GET = lambda self: self.send_error(404)
     g.reload(); print('Bei 404:', g.locator('.row').count(), 'Zähler')
