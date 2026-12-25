@@ -27,6 +27,7 @@
 | Trend (Kurve, Punkte, Wischen, Zoomen) | `seiteTrend`, `trend` |
 | Statistik Tabelle/Balken (altes Design) | `seiteStats` |
 | Auswahllisten, Menü bei langem Drücken | 5. Menüs |
+| Grüne Standard-Farbmarkierung aller Werte (Schwarz weiter wählbar) | 1. Daten (`markiert`) |
 | Wert hinzufügen, Zähler-Details | 6. Eingabeformulare |
 | Speichern | 7. Speichern |
 | CSV-Export/-Import, Datenimport, Sicherung | 8. Export, Import, Sicherung |

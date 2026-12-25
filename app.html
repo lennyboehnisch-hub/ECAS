@@ -107,7 +107,10 @@ let db = null, dbStatus = HANDY?'ok':'lädt', downloads = null;
 
 const zusammen = art => Object.values(Object.assign({}, ...basis[art].map(x=>({[x.id]:x})), aend[art])).filter(x=>!x.del);
 const meters = () => zusammen('meters').sort((a,b)=>(a.rang??-1)-(b.rang??-1) || (+b.id.slice(1))-(+a.id.slice(1)));   // Reihenfolge wie im Original
-const readings = mid => zusammen('readings').filter(x=>x.m===mid).sort((a,b)=>a.d<b.d?-1:1);
+/* Standardfarbe ist Grün (4). Alte Werte ohne eigene Markierung (2) erscheinen ebenfalls grün,
+   ohne dass die gespeicherten Daten umgeschrieben werden. Bewusst gewähltes Schwarz: schwarz:true. */
+const markiert = x => (x.farbe??2)===2 && !x.schwarz ? {...x,farbe:4} : x;
+const readings = mid => zusammen('readings').map(markiert).filter(x=>x.m===mid).sort((a,b)=>a.d<b.d?-1:1);
 
 /* ===== 2. Zustand der Oberfläche ===== */
 let S = {tab:0, m:lies('ecas-m',null), per:1, einheit:'u', zoom:'J', ende:null, jahr:null, ansicht:'T', form:null,
@@ -536,7 +539,7 @@ async function aktion(a,v){
     return menue([['Wert '+zahlG(x.v,3)+' vom '+tagText(x.d)+' löschen', async()=>{if(await speichere('readings',[{id:v,m:m.id,del:true}])) zeichne()}],['Abbrechen',()=>{}]]);
   }
   else if(a==='neu' && v){S.m=v; return aktion('neu')}  // "+" auf einer Zählerkarte
-  else if(a==='neu') S.form={art:'wert',d:lokal(new Date()),v:'',c:'',farbe:2,first:false};   // Datum = jetzt
+  else if(a==='neu') S.form={art:'wert',d:lokal(new Date()),v:'',c:'',farbe:4,first:false};   // Datum = jetzt
   else if(a==='edit'){const x=readings(m.id).find(x=>x.id===v); S.form={art:'wert',...x,c:x.c||'',farbe:x.farbe??2,first:!!x.first}}
   else if(a==='zurueck') S.form=null;
   else if(a==='farbe') F.farbe=+v;
@@ -547,7 +550,7 @@ async function aktion(a,v){
     const wert=num(F.v);
     if(!isFinite(wert)){document.getElementById('fehler').textContent='Bitte den Stand als Zahl eingeben.';return}
     laeuft=true;
-    const ok=await speichere('readings',[{id:F.id||'n'+Date.now(),m:m.id,d:F.d,v:wert,c:F.c,farbe:F.farbe,first:F.first}]);
+    const ok=await speichere('readings',[{id:F.id||'n'+Date.now(),m:m.id,d:F.d,v:wert,c:F.c,farbe:F.farbe,schwarz:F.farbe===2,first:F.first}]);
     laeuft=false; if(!ok) return; S.form=null; S.ende=S.jahr=null;
   }
   else if(a==='loeschen'){

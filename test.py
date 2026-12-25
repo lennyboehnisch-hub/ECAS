@@ -19,6 +19,11 @@ with sync_playwright() as p:
     g.click('[data-a=neu]'); g.fill('[data-w=v]','999999,5'); foto(2); g.click('[data-a=speichern]'); assert '999999,5' in oben()
     g.reload(); g.click('[data-a=tab][data-v="1"]'); assert '999999,5' in oben(), 'nach Neuladen weg'
     g.locator('.row').first.click(); g.click('[data-a=loeschen]'); g.click('[data-a=loeschen]'); assert oben().split()[0]==alt
+    # alle Werte grün; bewusst gewähltes Schwarz bleibt schwarz
+    assert g.locator('.row').count()==g.locator('.row.c4').count(), 'nicht alle Werte grün'; foto(20)
+    g.click('[data-a=neu]'); g.fill('[data-w=v]','999999'); g.click('[data-a=farbe][data-v="2"]'); g.click('[data-a=speichern]')
+    assert 'c2' in g.locator('.row').first.get_attribute('class'), 'Schwarz nicht gespeichert'
+    g.locator('.row').first.click(); g.click('[data-a=loeschen]'); g.click('[data-a=loeschen]')
     g.click('[data-a=tab][data-v="2"]'); foto(3)
     g.click('[data-a=tab][data-v="3"]')
     for _ in range(7): g.click('[data-a=jahr][data-v="-1"]')
